@@ -1,0 +1,37 @@
+version: '3.9'
+services:
+  api:
+    image: python:3.12-slim
+    command: python -m backend.api
+    working_dir: /app
+    volumes:
+      - ../:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+      - postgres
+
+  worker:
+    image: python:3.12-slim
+    command: sh scripts/run_workers.sh
+    working_dir: /app
+    volumes:
+      - ../:/app
+    depends_on:
+      - redis
+      - postgres
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: leagueiq
+      POSTGRES_PASSWORD: leagueiq
+      POSTGRES_DB: leagueiq
+    ports:
+      - "5432:5432"

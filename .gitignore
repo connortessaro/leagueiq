@@ -2,3 +2,5 @@ __pycache__/
 .venv/
 .env
 *.db
+*.db-journal
+.DS_STORE
