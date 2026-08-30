@@ -4,3 +4,4 @@ __pycache__/
 *.db
 *.db-journal
 .DS_STORE
+.pytest_cache

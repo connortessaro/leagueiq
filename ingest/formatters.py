@@ -2,13 +2,13 @@ from typing import Counter
 import storage.db as db
 
 
-def get_participant_id(match: dict, puuid: str) -> str | None:
+def get_participant_id(match: dict, puuid: str) -> int:
     participants = match["info"]["participants"]
     
     for p in participants:
         if p["puuid"] == puuid:
-            return str(p["participantId"])
-    return None 
+            return p["participantId"]
+    return -1
 
 
 def format_match_events(timeline: dict, participant_id: int, puuid: str) -> list[dict]:

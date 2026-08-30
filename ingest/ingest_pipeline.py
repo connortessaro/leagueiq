@@ -21,7 +21,7 @@ def ingest_account(game_name: str, tag_line: str) -> str:
     return puuid
 
 
-def ingest_matches(puuid: str, count: int) -> list[int]:
+def ingest_matches(puuid: str, count: int) -> list[str]:
     fetched_match_ids = fetch_match_ids(puuid, count)
 
     # Determine which matches are new
