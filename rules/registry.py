@@ -1,0 +1,153 @@
+
+from dataclasses import dataclass
+from typing import Callable
+
+from rules.types import RuleType
+
+
+@dataclass(frozen=True)
+class RuleFamily:
+    key: str
+    feature_name: str
+    focus_rules: tuple[str, ...]
+    score: Callable[[float], RuleType]
+    live: Callable | None
+
+
+def score_levels(value: float) -> RuleType:
+    if value >= 8:
+        return RuleType("Good Early Levels", "Player hit a strong level at 10 minutes.", 1)
+    if value >= 7:
+        return RuleType("Decent Early Levels", "Player had an average level at 10 minutes.", 2)
+    return RuleType("Poor Early Levels", "Player was behind on levels at 10 minutes.", 4)
+
+
+def live_levels(game_time: float, me: dict, context: dict) -> str | None:
+    level = me.get("level") or 0
+    minutes = game_time / 60
+    expected = {5: 5, 10: 7, 15: 9, 20: 11}
+    for mark_minutes in sorted(expected):
+        target = expected[mark_minutes]
+        if minutes >= mark_minutes and level < target - 1:
+            return (
+                f"Drill check (levels): you are level {level} at "
+                f"{minutes:.0f} min, target {target}. Sit in XP range; "
+                "don't leave the wave."
+            )
+    return None
+
+
+def score_cs(value: float) -> RuleType:
+    if value >= 70:
+        return RuleType("Good Early CS", "Player had good creep score at 10 minutes.", 1)
+    if value >= 50:
+        return RuleType("Decent Early CS", "Player had average creep score at 10 minutes.", 2)
+    return RuleType("Poor Early CS", "Player had poor creep score at 10 minutes.", 4)
+
+
+def live_cs(game_time: float, me: dict, context: dict) -> str | None:
+    cs = (me.get("scores") or {}).get("creepScore") or 0
+    minutes = game_time / 60
+    targets = {5: 30, 10: 60, 15: 95, 20: 130}
+    for mark_minutes in sorted(targets):
+        target = targets[mark_minutes]
+        if minutes >= mark_minutes and cs < target * 0.7:
+            return (
+                f"Drill check (CS): {cs} CS at {minutes:.0f} min, "
+                f"on pace for under {targets[mark_minutes]} at "
+                f"{mark_minutes}. Take the wave before roaming."
+            )
+    return None
+
+
+WARD_ITEM_ID = 2055
+
+
+def live_vision(game_time: float, me: dict, context: dict) -> str | None:
+    if game_time / 60 < 8:
+        return None
+    items = me.get("items") or []
+    has_control_ward = any(
+        item.get("itemID") == WARD_ITEM_ID for item in items if isinstance(item, dict)
+    )
+    if not has_control_ward:
+        return "Drill check (vision): no control ward on you. Buy one on this back."
+    return None
+
+
+def score_vision_per_min(value: float) -> RuleType:
+    if value >= 1.6:
+        return RuleType("Excellent Vision Control", "Player had excellent vision score per minute.", 1)
+    if value >= 1.2:
+        return RuleType("Good Vision Control", "Player had good vision score per minute.", 2)
+    if value >= 0.6:
+        return RuleType("Average Vision Control", "Player had average vision score per minute.", 3)
+    if value >= 0.4:
+        return RuleType("Poor Vision Control", "Player had poor vision score per minute.", 4)
+    return RuleType("Very Poor Vision Control", "Player had very poor vision score per minute.", 5)
+
+
+def live_deaths(game_time: float, me: dict, context: dict) -> str | None:
+    death_events = context.get("death_events", 0)
+    if game_time / 60 >= 10 or death_events < 2:
+        return None
+    return (
+        "Drill check (survival): 2 deaths before 10 min. "
+        "Play off your wave; let the wave come to you."
+    )
+
+
+def score_deaths(count: float) -> RuleType:
+    if count > 1:
+        return RuleType("Early Deaths", "Player died more than once in the early game.", 4)
+    return RuleType("Early Death", "Player died once in the early game.", 3)
+
+
+FAMILIES = (
+    RuleFamily(
+        key="levels",
+        feature_name="level_at_10",
+        focus_rules=("Poor Early Levels", "Decent Early Levels", "Good Early Levels"),
+        score=score_levels,
+        live=live_levels,
+    ),
+    RuleFamily(
+        key="cs",
+        feature_name="cs_at_10",
+        focus_rules=("Poor Early CS", "Decent Early CS", "Good Early CS"),
+        score=score_cs,
+        live=live_cs,
+    ),
+    RuleFamily(
+        key="vision",
+        feature_name="vision_score_per_min",
+        focus_rules=(
+            "Excellent Vision Control",
+            "Good Vision Control",
+            "Average Vision Control",
+            "Poor Vision Control",
+            "Very Poor Vision Control",
+        ),
+        score=score_vision_per_min,
+        live=live_vision,
+    ),
+    RuleFamily(
+        key="deaths",
+        feature_name="early_death",
+        focus_rules=("Early Death", "Early Deaths"),
+        score=score_deaths,
+        live=live_deaths,
+    ),
+)
+
+FAMILIES_BY_KEY = {family.key: family for family in FAMILIES}
+FAMILIES_BY_FEATURE = {family.feature_name: family for family in FAMILIES}
+
+
+def family_for_rule(rule_name: str) -> RuleFamily | None:
+    lowered = rule_name.lower()
+    for family in FAMILIES:
+        for focus in family.focus_rules:
+            if focus.lower() == lowered:
+                return family
+    return None

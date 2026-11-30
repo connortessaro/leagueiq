@@ -3,35 +3,38 @@ import storage.db as db
 
 def extract_features(match_id: str, puuid: str) -> list[dict]:
     match = db.get_match(match_id, puuid)
+    if match is None:
+        raise ValueError(f"match not stored: {match_id}")
     game_duration = match["game_duration"]
     features = []
     minutes = game_duration / 60
 
-    # match table features
-    features.append(
-        {
-            "feature_name": "gold_per_min",
-            "feature_value": match["gold_earned"] / minutes,
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
-    features.append(
-        {
-            "feature_name": "gold_total",
-            "feature_value": match["gold_earned"],
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
-    features.append(
-        {
-            "feature_name": "kda_ratio",
-            "feature_value": match["kill_participation"],
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
+    if match["gold_earned"] is not None:
+        features.append(
+            {
+                "feature_name": "gold_per_min",
+                "feature_value": match["gold_earned"] / minutes,
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
+        features.append(
+            {
+                "feature_name": "gold_total",
+                "feature_value": match["gold_earned"],
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
+    if match["kill_participation"] is not None:
+        features.append(
+            {
+                "feature_name": "kill_participation",
+                "feature_value": match["kill_participation"],
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
     features.append(
         {
             "feature_name": "cs_total",
@@ -49,59 +52,72 @@ def extract_features(match_id: str, puuid: str) -> list[dict]:
             "puuid": match["puuid"],
         }
     )
-    features.append(
-        {
-            "feature_name": "vision_score_per_min",
-            "feature_value": float(match["vision_score"] / minutes),
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
-    features.append(
-        {
-            "feature_name": "damage_per_min",
-            "feature_value": match["total_damage_dealt_to_champions"] / minutes,
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
+    if match["vision_score"] is not None:
+        features.append(
+            {
+                "feature_name": "vision_score_per_min",
+                "feature_value": float(match["vision_score"] / minutes),
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
+    if match["total_damage_dealt_to_champions"] is not None:
+        features.append(
+            {
+                "feature_name": "damage_per_min",
+                "feature_value": match["total_damage_dealt_to_champions"] / minutes,
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
 
-    # checkpoint features from match table
-    features.append(
-        {
-            "feature_name": "gold_at_10",
-            "feature_value": match["gold_at_10"],
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
-    features.append(
-        {
-            "feature_name": "cs_at_10",
-            "feature_value": match["cs_at_10"],
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
-    features.append(
-        {
-            "feature_name": "xp_at_10",
-            "feature_value": match["xp_at_10"],
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
-    features.append(
-        {
-            "feature_name": "gold_diff_at_15",
-            "feature_value": match["gold_diff_at_15"],
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
+    if match["gold_at_10"] is not None:
+        features.append(
+            {
+                "feature_name": "gold_at_10",
+                "feature_value": match["gold_at_10"],
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
+    if match["cs_at_10"] is not None:
+        features.append(
+            {
+                "feature_name": "cs_at_10",
+                "feature_value": match["cs_at_10"],
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
+    if match.get("level_at_10") is not None:
+        features.append(
+            {
+                "feature_name": "level_at_10",
+                "feature_value": match["level_at_10"],
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
+    if match["xp_at_10"] is not None:
+        features.append(
+            {
+                "feature_name": "xp_at_10",
+                "feature_value": match["xp_at_10"],
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
+    if match["gold_diff_at_15"] is not None:
+        features.append(
+            {
+                "feature_name": "gold_diff_at_15",
+                "feature_value": match["gold_diff_at_15"],
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
 
     events = db.get_events(match_id, puuid)
-    # features from events
     for event in events:
         event_feat = event_features(event)
         if event_feat:
@@ -161,9 +177,6 @@ def event_features(event: dict) -> dict | None:
 
 
 def build_features(match_id: str, puuid: str) -> int:
-    """
-    Returns the number of features built
-    """
     if db.features_exist(match_id, puuid):
         return 0
     features = extract_features(match_id, puuid)

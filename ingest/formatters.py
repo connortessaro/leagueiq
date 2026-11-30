@@ -93,7 +93,7 @@ def extract_timeline_checkpoints(timeline: dict, match: dict, puuid: str) -> dic
     gold_at_15 = fifteen_min_frame["totalGold"]
     oppo_gold_at_15 = opp_fifteen_min_frame["totalGold"]
 
-    gold_diff_at_15 = gold_at_15 - oppo_gold_at_15 # positive means player is ahead
+    gold_diff_at_15 = gold_at_15 - oppo_gold_at_15
 
     checkpoints = {
         "cs_at_10": cs_at_10,
@@ -114,8 +114,8 @@ def new_matches(fetched_match_ids: list[str], puuid: str) -> list[str]:
 
 
 def format_match(match: dict, puuid: str) -> dict:
-    player = None  # player dict
-    team = None  # team dict
+    player = None
+    team = None
     participants = match["info"]["participants"]
     for p in participants:
         if p["puuid"] == puuid:

@@ -1,18 +1,64 @@
+import functools
 import sqlite3
+import threading
+import time
 
 
-def open_connection():
+connect: sqlite3.Connection | None = None
+cursor: sqlite3.Cursor | None = None
+_db_lock = threading.RLock()
+
+
+def _conn() -> sqlite3.Connection:
+    assert connect is not None, "call open_connection() first"
+    return connect
+
+
+def _cur() -> sqlite3.Cursor:
+    assert cursor is not None, "call open_connection() first"
+    return cursor
+
+
+
+def locked(func):
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        with _db_lock:
+            return func(*args, **kwargs)
+
+    return wrapper
+
+
+@locked
+def open_connection(path: str = "match_autopsy.db"):
     global connect, cursor
-    connect = sqlite3.connect("match_autopsy.db")
-    cursor = connect.cursor()
+    if connect is not None:
+        connect.close()
+    connect = sqlite3.connect(path, check_same_thread=False)
+    cursor = _conn().cursor()
 
 
+@locked
 def close_connection():
-    connect.close()
+    _conn().close()
 
 
+
+@locked
+def _ensure_column(table: str, column_def: str):
+    column_name = column_def.split()[0]
+    existing = {
+        row[1] for row in _cur().execute(f"PRAGMA table_info({table})").fetchall()
+    }
+    if column_name not in existing:
+        _cur().execute(f"ALTER TABLE {table} ADD COLUMN {column_def}")
+        _conn().commit()
+
+
+@locked
 def init_db():
-    cursor.execute(
+    _cur().execute(
         """
     CREATE TABLE IF NOT EXISTS accounts (
         puuid TEXT PRIMARY KEY,
@@ -22,7 +68,7 @@ def init_db():
     """
     )
 
-    cursor.execute(
+    _cur().execute(
         """
     CREATE TABLE IF NOT EXISTS matches (
         match_id TEXT PRIMARY KEY,
@@ -46,12 +92,14 @@ def init_db():
         cs_at_10 INTEGER,
         xp_at_10 INTEGER,
         gold_diff_at_15 INTEGER,
+        level_at_10 INTEGER,
         FOREIGN KEY (puuid) REFERENCES accounts(puuid)
     )
     """
     )
+    _ensure_column("matches", "level_at_10 INTEGER")
 
-    cursor.execute(
+    _cur().execute(
         """
     CREATE TABLE IF NOT EXISTS events (
         match_id TEXT NOT NULL,
@@ -65,7 +113,7 @@ def init_db():
     """
     )
 
-    cursor.execute(
+    _cur().execute(
         """
     CREATE TABLE IF NOT EXISTS features (
         match_id TEXT NOT NULL,
@@ -78,54 +126,144 @@ def init_db():
     """
     )
 
-    connect.commit()
+    _conn().commit()
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS focus_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        match_id TEXT,
+        rule_name TEXT NOT NULL,
+        text TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        checked_match_id TEXT,
+        created_at INTEGER,
+        FOREIGN KEY (match_id) REFERENCES matches(match_id)
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS match_rules (
+        match_id TEXT,
+        puuid TEXT,
+        rule_name TEXT,
+        severity INTEGER,
+        PRIMARY KEY (match_id, puuid, rule_name)
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        match_id TEXT UNIQUE,
+        review TEXT NOT NULL,
+        focus_rule TEXT,
+        focus_text TEXT,
+        coach_lines TEXT,
+        created_at INTEGER
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS live_tips (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        match_id TEXT,
+        game_time_seconds REAL,
+        summary TEXT NOT NULL,
+        tip TEXT NOT NULL,
+        created_at INTEGER
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS capture_marks (
+        session_key TEXT,
+        bucket INTEGER,
+        puuid TEXT,
+        game_time REAL,
+        level INTEGER,
+        cs INTEGER,
+        gold REAL,
+        kills INTEGER,
+        deaths INTEGER,
+        assists INTEGER,
+        opponent_gold REAL,
+        created_at INTEGER,
+        PRIMARY KEY (session_key, bucket)
+    )
+    """
+    )
+
+    _conn().commit()
 
 
+
+@locked
 def account_exists(puuid: str) -> bool:
-    cursor.execute("SELECT 1 FROM accounts WHERE puuid = ?", (puuid,))
-    return cursor.fetchone() is not None
+    _cur().execute("SELECT 1 FROM accounts WHERE puuid = ?", (puuid,))
+    return _cur().fetchone() is not None
 
 
+
+@locked
 def insert_account(puuid: str, gameName: str, tagLine: str):
-    cursor.execute(
+    _cur().execute(
         "INSERT INTO accounts (puuid, riot_id, tag_line) VALUES (?, ?, ?)",
         (puuid, gameName, tagLine),
     )
-    connect.commit()
+    _conn().commit()
 
 
+
+MATCH_COLUMNS = (
+    "match_id",
+    "puuid",
+    "match_date",
+    "game_duration",
+    "champion_name",
+    "assists",
+    "deaths",
+    "gold_earned",
+    "kills",
+    "vision_score",
+    "role",
+    "lane_minions_killed",
+    "jungle_minions_killed",
+    "kill_participation",
+    "game_cs_per_minute",
+    "total_damage_dealt_to_champions",
+    "win",
+    "gold_at_10",
+    "cs_at_10",
+    "xp_at_10",
+    "gold_diff_at_15",
+    "level_at_10",
+)
+
+
+@locked
 def insert_match(match: dict):
-    cursor.execute(
-        "INSERT INTO matches (match_id, puuid, match_date, game_duration, champion_name, assists, deaths, gold_earned, kills, vision_score, role, lane_minions_killed, jungle_minions_killed, kill_participation, game_cs_per_minute, total_damage_dealt_to_champions, win, gold_at_10, cs_at_10, xp_at_10, gold_diff_at_15) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            match["match_id"],
-            match["puuid"],
-            match["match_date"],
-            match["game_duration"],
-            match["champion_name"],
-            match["assists"],
-            match["deaths"],
-            match["gold_earned"],
-            match["kills"],
-            match["vision_score"],
-            match["role"],
-            match["lane_minions_killed"],
-            match["jungle_minions_killed"],
-            match["kill_participation"],
-            match["game_cs_per_minute"],
-            match["total_damage_dealt_to_champions"],
-            match["win"],
-            match["gold_at_10"],
-            match["cs_at_10"],
-            match["xp_at_10"],
-            match["gold_diff_at_15"],
-        ),
+    columns = ", ".join(MATCH_COLUMNS)
+    placeholders = ", ".join("?" for _ in MATCH_COLUMNS)
+    _cur().execute(
+        f"INSERT INTO matches ({columns}) VALUES ({placeholders})",
+        tuple(match.get(column) for column in MATCH_COLUMNS),
     )
-    connect.commit()
+    _conn().commit()
 
 
+
+@locked
 def insert_event(event: dict):
-    cursor.execute(
+    _cur().execute(
         "INSERT INTO events (match_id, puuid, timestamp, event_type, participant_id) VALUES (?, ?, ?, ?, ?)",
         (
             event["match_id"],
@@ -137,56 +275,72 @@ def insert_event(event: dict):
     )
 
 
+
+@locked
 def get_existing_match_ids(puuid: str) -> set:
-    cursor.execute("SELECT match_id FROM matches WHERE puuid = ?", (puuid,))
-    rows = cursor.fetchall()
+    _cur().execute("SELECT match_id FROM matches WHERE puuid = ?", (puuid,))
+    rows = _cur().fetchall()
     return {row[0] for row in rows}
 
 
+
+@locked
 def get_match_ids_by_puuid(puuid: str) -> list[str]:
-    cursor.execute(
+    _cur().execute(
         "SELECT match_id FROM matches WHERE puuid = ? ORDER BY match_date DESC",
         (puuid,),
     )
-    rows = cursor.fetchall()
+    rows = _cur().fetchall()
     return [row[0] for row in rows]
 
 
-def get_match(match_id: str, puuid: str) -> dict:
-    cursor.execute(
+
+@locked
+def get_match(match_id: str, puuid: str) -> dict | None:
+    _cur().execute(
         "SELECT * FROM matches WHERE match_id = ? AND puuid = ?", (match_id, puuid)
     )
-    row = cursor.fetchone()
-    columns = [column[0] for column in cursor.description]
+    row = _cur().fetchone()
+    if row is None:
+        return None
+    columns = [column[0] for column in _cur().description]
     return dict(zip(columns, row))
 
 
+
+@locked
 def get_events(match_id: str, puuid: str) -> list[dict]:
-    cursor.execute(
+    _cur().execute(
         "SELECT * FROM events WHERE match_id = ? AND puuid = ?", (match_id, puuid)
     )
-    rows = cursor.fetchall()
-    columns = [column[0] for column in cursor.description]
+    rows = _cur().fetchall()
+    columns = [column[0] for column in _cur().description]
     return [dict(zip(columns, row)) for row in rows]
 
 
+
+@locked
 def get_puuid_by_match_id(
     match_id: str,
-) -> str:  # if i have two puuds for one match id this breaks
-    cursor.execute("SELECT puuid FROM matches WHERE match_id = ?", (match_id,))
-    row = cursor.fetchone()
+) -> str | None:
+    _cur().execute("SELECT puuid FROM matches WHERE match_id = ?", (match_id,))
+    row = _cur().fetchone()
     return row[0] if row else None
 
 
+
+@locked
 def features_exist(match_id: str, puuid: str) -> bool:
-    cursor.execute(
+    _cur().execute(
         "SELECT 1 FROM features WHERE match_id = ? AND puuid = ?", (match_id, puuid)
     )
-    return cursor.fetchone() is not None
+    return _cur().fetchone() is not None
 
 
+
+@locked
 def insert_feature(feature: dict):
-    cursor.execute(
+    _cur().execute(
         "INSERT INTO features (match_id, puuid, feature_name, feature_value) VALUES (?, ?, ?, ?)",
         (
             feature["match_id"],
@@ -197,10 +351,249 @@ def insert_feature(feature: dict):
     )
 
 
+
+@locked
+@locked
+def insert_focus_item(item: dict) -> int:
+    _cur().execute(
+        "INSERT INTO focus_items (match_id, rule_name, text, status, created_at) VALUES (?, ?, ?, ?, ?)",
+        (
+            item["match_id"],
+            item["rule_name"],
+            item["text"],
+            item.get("status", "open"),
+            item.get("created_at"),
+        ),
+    )
+    _conn().commit()
+    last_row_id = _cur().lastrowid
+    assert last_row_id is not None
+    return last_row_id
+
+
+@locked
+def replace_match_rules(match_id: str, puuid: str, rules: list) -> None:
+    _cur().execute(
+        "DELETE FROM match_rules WHERE match_id = ? AND puuid = ?",
+        (match_id, puuid),
+    )
+    _cur().executemany(
+        "INSERT OR REPLACE INTO match_rules (match_id, puuid, rule_name, severity) VALUES (?, ?, ?, ?)",
+        [(match_id, puuid, rule.rule_name, rule.severity) for rule in rules],
+    )
+    _conn().commit()
+
+
+@locked
+def get_repeated_rules(
+    min_games: int = 2, min_severity: int = 3, limit_games: int = 10
+) -> list[dict]:
+    _cur().execute(
+        """
+        SELECT mr.rule_name,
+               COUNT(*) AS games,
+               MAX(mr.severity) AS severity,
+               MAX(mr.match_id) AS latest_match_id
+        FROM match_rules mr
+        JOIN (SELECT match_id, puuid FROM matches ORDER BY match_date DESC LIMIT ?) recent
+          ON recent.match_id = mr.match_id AND recent.puuid = mr.puuid
+        GROUP BY mr.rule_name
+        HAVING COUNT(*) >= ? AND MAX(mr.severity) >= ?
+        ORDER BY games DESC, severity DESC
+        """,
+        (limit_games, min_games, min_severity),
+    )
+    rows = _cur().fetchall()
+    columns = [column[0] for column in _cur().description]
+    return [dict(zip(columns, row)) for row in rows]
+
+
+@locked
+def save_review(review: dict) -> None:
+    _cur().execute(
+        "INSERT OR REPLACE INTO reviews (match_id, review, focus_rule, focus_text, coach_lines, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (
+            review["match_id"],
+            review["review"],
+            review.get("focus_rule"),
+            review.get("focus_text"),
+            review.get("coach_lines"),
+            review.get("created_at"),
+        ),
+    )
+    _conn().commit()
+
+
+@locked
+def get_recent_reviews(limit: int = 10) -> list[dict]:
+    _cur().execute(
+        "SELECT * FROM reviews ORDER BY created_at DESC LIMIT ?",
+        (limit,),
+    )
+    rows = _cur().fetchall()
+    columns = [column[0] for column in _cur().description]
+    return [dict(zip(columns, row)) for row in rows]
+
+
+
+@locked
+def get_open_focus_item() -> dict | None:
+    _cur().execute(
+        "SELECT * FROM focus_items WHERE status = 'open' ORDER BY id DESC LIMIT 1"
+    )
+    row = _cur().fetchone()
+    if row is None:
+        return None
+    columns = [column[0] for column in _cur().description]
+    return dict(zip(columns, row))
+
+
+
+@locked
+def update_focus_item_status(
+    focus_item_id: int, status: str, checked_match_id: str
+):
+    _cur().execute(
+        "UPDATE focus_items SET status = ?, checked_match_id = ? WHERE id = ?",
+        (status, checked_match_id, focus_item_id),
+    )
+    _conn().commit()
+
+
+@locked
+def insert_live_tip(tip: dict):
+    _cur().execute(
+        "INSERT INTO live_tips (match_id, game_time_seconds, summary, tip, created_at) VALUES (?, ?, ?, ?, ?)",
+        (
+            tip["match_id"],
+            tip["game_time_seconds"],
+            tip["summary"],
+            tip["tip"],
+            tip.get("created_at"),
+        ),
+    )
+    _conn().commit()
+
+
+CAPTURE_MARK_FIELDS = (
+    "bucket",
+    "game_time",
+    "level",
+    "cs",
+    "gold",
+    "kills",
+    "deaths",
+    "assists",
+    "opponent_gold",
+)
+
+
+@locked
+def insert_capture_mark(puuid: str, session_key: str | int, mark: dict):
+    columns = ("session_key", "puuid", *CAPTURE_MARK_FIELDS, "created_at")
+    values = (
+        str(session_key),
+        puuid,
+        *(mark[field] for field in CAPTURE_MARK_FIELDS),
+        int(time.time() * 1000),
+    )
+    placeholders = ", ".join("?" for _ in columns)
+    _cur().execute(
+        f"INSERT OR REPLACE INTO capture_marks ({', '.join(columns)}) VALUES ({placeholders})",
+        values,
+    )
+    _conn().commit()
+
+
+@locked
+def get_capture_marks(session_key: str | int) -> list[dict]:
+    _cur().execute(
+        "SELECT * FROM capture_marks WHERE session_key = ? ORDER BY bucket",
+        (str(session_key),),
+    )
+    rows = _cur().fetchall()
+    columns = [column[0] for column in _cur().description]
+    return [dict(zip(columns, row)) for row in rows]
+
+
+@locked
+def get_recent_live_tips(limit: int = 50) -> list[dict]:
+    _cur().execute(
+        "SELECT * FROM live_tips ORDER BY id DESC LIMIT ?",
+        (limit,),
+    )
+    rows = _cur().fetchall()
+    columns = [column[0] for column in _cur().description]
+    return [dict(zip(columns, row)) for row in rows]
+
+
+@locked
+def get_focus_history(limit: int = 10) -> list[dict]:
+    _cur().execute(
+        "SELECT status, text, rule_name, checked_match_id FROM focus_items "
+        "ORDER BY id DESC LIMIT ?",
+        (limit,),
+    )
+    rows = _cur().fetchall()
+    columns = [column[0] for column in _cur().description]
+    return [dict(zip(columns, row)) for row in rows]
+
+
+@locked
+def get_recent_matches(limit: int = 30) -> list[dict]:
+    _cur().execute(
+        """
+        SELECT match_date, champion_name, win, kills, deaths, assists,
+               game_cs_per_minute, vision_score, gold_diff_at_15, game_duration
+        FROM matches ORDER BY match_date DESC LIMIT ?
+        """,
+        (limit,),
+    )
+    rows = _cur().fetchall()
+    columns = [
+        "match_date", "champion_name", "win", "kills", "deaths", "assists",
+        "game_cs_per_minute", "vision_score", "gold_diff_at_15", "game_duration",
+    ]
+    return [dict(zip(columns, row)) for row in rows]
+
+
+@locked
+def get_recent_match_ids(limit: int = 10) -> list[tuple[str, str]]:
+    _cur().execute(
+        "SELECT match_id, puuid FROM matches ORDER BY match_date DESC LIMIT ?",
+        (limit,),
+    )
+    return [(row[0], row[1]) for row in _cur().fetchall()]
+
+
+DATA_TABLES = (
+    "accounts",
+    "events",
+    "features",
+    "focus_items",
+    "live_tips",
+    "matches",
+)
+
+
+@locked
+def get_table_rows(table: str, limit: int = 1000) -> list[dict]:
+    if table not in DATA_TABLES:
+        raise ValueError(f"unknown table: {table}")
+    _cur().execute(
+        f"SELECT * FROM {table} ORDER BY rowid DESC LIMIT ?", (limit,)
+    )
+    rows = _cur().fetchall()
+    columns = [column[0] for column in _cur().description]
+    return [dict(zip(columns, row)) for row in rows]
+
+
+
+@locked
 def get_features(match_id: str, puuid: str) -> list[dict]:
-    cursor.execute(
+    _cur().execute(
         "SELECT * FROM features WHERE match_id = ? AND puuid = ?", (match_id, puuid)
     )
-    rows = cursor.fetchall()
-    columns = [column[0] for column in cursor.description]
+    rows = _cur().fetchall()
+    columns = [column[0] for column in _cur().description]
     return [dict(zip(columns, row)) for row in rows]
