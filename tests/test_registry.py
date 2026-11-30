@@ -1,0 +1,125 @@
+import pytest
+
+from rules.registry import (
+    FAMILIES_BY_FEATURE,
+    family_for_rule,
+    score_cs,
+    score_deaths,
+    score_levels,
+    score_vision_per_min,
+)
+from rules.rules_engine import early_game_check, vision_check
+
+
+def feature(name, value):
+    return {"feature_name": name, "feature_value": value}
+
+
+def rule_names(rules):
+    return [rule.rule_name for rule in rules]
+
+
+@pytest.mark.parametrize(
+    "level, rule_name, severity",
+    [
+        (8, "Good Early Levels", 1),
+        (7, "Decent Early Levels", 2),
+        (6, "Poor Early Levels", 4),
+    ],
+)
+def test_levels_boundaries(level, rule_name, severity):
+    rule = score_levels(level)
+    assert (rule.rule_name, rule.severity) == (rule_name, severity)
+
+
+@pytest.mark.parametrize(
+    "cs, rule_name, severity",
+    [
+        (70, "Good Early CS", 1),
+        (50, "Decent Early CS", 2),
+        (49, "Poor Early CS", 4),
+    ],
+)
+def test_cs_boundaries(cs, rule_name, severity):
+    rule = score_cs(cs)
+    assert (rule.rule_name, rule.severity) == (rule_name, severity)
+
+
+@pytest.mark.parametrize(
+    "vision_per_min, rule_name, severity",
+    [
+        (1.6, "Excellent Vision Control", 1),
+        (1.2, "Good Vision Control", 2),
+        (0.6, "Average Vision Control", 3),
+        (0.4, "Poor Vision Control", 4),
+        (0.39, "Very Poor Vision Control", 5),
+    ],
+)
+def test_vision_boundaries(vision_per_min, rule_name, severity):
+    rule = score_vision_per_min(vision_per_min)
+    assert (rule.rule_name, rule.severity) == (rule_name, severity)
+
+
+@pytest.mark.parametrize(
+    "count, rule_name, severity",
+    [
+        (1, "Early Death", 3),
+        (2, "Early Deaths", 4),
+        (3, "Early Deaths", 4),
+    ],
+)
+def test_deaths_boundaries(count, rule_name, severity):
+    rule = score_deaths(count)
+    assert (rule.rule_name, rule.severity) == (rule_name, severity)
+
+
+def test_feature_lookup_finds_each_family():
+    assert FAMILIES_BY_FEATURE["level_at_10"].key == "levels"
+    assert FAMILIES_BY_FEATURE["cs_at_10"].key == "cs"
+    assert FAMILIES_BY_FEATURE["vision_score_per_min"].key == "vision"
+    assert FAMILIES_BY_FEATURE["early_death"].key == "deaths"
+
+
+def test_family_for_rule_matches_exact_names_only():
+    assert family_for_rule("poor early cs") is FAMILIES_BY_FEATURE["cs_at_10"]
+    assert family_for_rule("Poor Kill Participation") is None
+    assert family_for_rule("CS") is None
+
+
+@pytest.mark.parametrize(
+    "value, rule_name",
+    [(70, "Good Early CS"), (50, "Decent Early CS"), (49, "Poor Early CS")],
+)
+def test_engine_cs_names_unchanged(value, rule_name):
+    assert rule_names(early_game_check([feature("cs_at_10", value)])) == [rule_name]
+
+
+@pytest.mark.parametrize(
+    "value, rule_name",
+    [(8, "Good Early Levels"), (7, "Decent Early Levels"), (6, "Poor Early Levels")],
+)
+def test_engine_level_names_unchanged(value, rule_name):
+    assert rule_names(early_game_check([feature("level_at_10", value)])) == [rule_name]
+
+
+@pytest.mark.parametrize(
+    "value, rule_name",
+    [
+        (1.6, "Excellent Vision Control"),
+        (1.2, "Good Vision Control"),
+        (0.6, "Average Vision Control"),
+        (0.4, "Poor Vision Control"),
+        (0.39, "Very Poor Vision Control"),
+    ],
+)
+def test_engine_vision_names_unchanged(value, rule_name):
+    assert rule_names(vision_check([feature("vision_score_per_min", value)])) == [rule_name]
+
+
+@pytest.mark.parametrize(
+    "deaths, expected",
+    [(0, []), (1, ["Early Death"]), (2, ["Early Deaths"]), (3, ["Early Deaths"])],
+)
+def test_engine_death_names_unchanged(deaths, expected):
+    features = [feature("early_death", 1) for _ in range(deaths)]
+    assert rule_names(early_game_check(features)) == expected

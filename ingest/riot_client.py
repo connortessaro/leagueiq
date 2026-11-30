@@ -1,5 +1,6 @@
 import requests
 import os
+from urllib.parse import quote
 from dotenv import load_dotenv
 import storage.db as db
 
@@ -11,7 +12,9 @@ headers = {
 }
 
 def fetch_puuid(gameName: str, tagLine: str) -> str:
-    response = requests.get(f'https://americas.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}', headers=headers)
+    encoded_name = quote(gameName, safe="")
+    encoded_tag = quote(tagLine, safe="")
+    response = requests.get(f'https://americas.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{encoded_name}/{encoded_tag}', headers=headers)
     account = response.json()
     return account["puuid"]
 

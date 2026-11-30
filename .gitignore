@@ -2,3 +2,9 @@ __pycache__/
 .venv/
 .env
 *.db
+.coverage
+.DS_Store
+.streamlit/
+ui/node_modules/
+ui/.env.local
+ui/.next

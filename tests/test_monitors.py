@@ -1,0 +1,63 @@
+from live.monitors import GoalMonitor
+
+
+def make_me(level, cs, items=None):
+    return {"level": level, "scores": {"creepScore": cs}, "items": items or []}
+
+
+def test_monitor_picks_family_by_exact_rule_name():
+    assert GoalMonitor("Poor Vision Control").family.key == "vision"
+    assert GoalMonitor("Poor Early CS").family.key == "cs"
+    assert GoalMonitor("Early Death").family.key == "deaths"
+    assert GoalMonitor("Poor Early Levels").family.key == "levels"
+
+
+def test_unknown_rule_has_no_family_and_stays_silent():
+    monitor = GoalMonitor("Poor Kill Participation")
+    assert monitor.family is None
+    assert monitor.check(600.0, make_me(1, 0), [], 5) is None
+
+
+def test_level_monitor_stays_silent_on_track():
+    monitor = GoalMonitor("Poor Early Levels")
+    assert monitor.check(240.0, make_me(4, 20), [], 0) is None
+    assert monitor.check(600.0, make_me(7, 55), [], 0) is None
+
+
+def test_level_monitor_fires_when_behind():
+    monitor = GoalMonitor("Poor Early Levels")
+    line = monitor.check(600.0, make_me(5, 55), [], 0)
+    assert line is not None
+    assert "level 5 at 10 min" in line
+    assert "Drill check" in line
+
+
+def test_cs_monitor_fires_under_pace():
+    monitor = GoalMonitor("Poor Early CS")
+    line = monitor.check(600.0, make_me(7, 35), [], 0)
+    assert line is not None
+    assert "35 CS at 10 min" in line
+
+
+def test_cs_monitor_silent_on_track():
+    monitor = GoalMonitor("Poor Early CS")
+    assert monitor.check(600.0, make_me(7, 65), [], 0) is None
+
+
+def test_vision_monitor_checks_control_ward_after_8min():
+    monitor = GoalMonitor("Poor Vision Control")
+    assert monitor.check(400.0, make_me(6, 40), [], 0) is None
+    line = monitor.check(500.0, make_me(6, 40), [], 0)
+    assert line is not None and "control ward" in line.lower()
+    silent = monitor.check(
+        500.0, make_me(6, 40, items=[{"itemID": 2055, "count": 1}]), [], 0
+    )
+    assert silent is None
+
+
+def test_deaths_monitor_needs_two_early_deaths():
+    monitor = GoalMonitor("Early Death")
+    assert monitor.check(500.0, make_me(6, 40), [], 1) is None
+    line = monitor.check(500.0, make_me(6, 40), [], 2)
+    assert line is not None
+    assert monitor.check(700.0, make_me(7, 50), [], 2) is None
