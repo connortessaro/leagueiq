@@ -1,7 +1,7 @@
 
 from dataclasses import dataclass
 
-from rules.registry import family_for_rule
+from rules.registry import group_for_rule
 from rules.types import RuleType
 
 
@@ -26,12 +26,12 @@ def negative_rules(rules: list[RuleType]) -> list[RuleType]:
 
 
 def evaluate_focus(
-    rules: list[RuleType], focus: FocusItem, feature_names: set[str]
+    rules: list[RuleType], focus: FocusItem, measured_features: set[str]
 ) -> str:
-    triggered_names = {rule.rule_name for rule in rules}
-    if focus.rule_name in triggered_names:
-        return NOT_ACCOMPLISHED
-    family = family_for_rule(focus.rule_name)
-    if family is not None and family.feature_name not in feature_names:
+    drill_group = group_for_rule(focus.rule_name)
+    if drill_group is None or drill_group not in measured_features:
         return UNKNOWN
+    for rule in negative_rules(rules):
+        if group_for_rule(rule.rule_name) == drill_group:
+            return NOT_ACCOMPLISHED
     return ACCOMPLISHED

@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from coach.focus import FocusItem
 from coach.review import build_review_prompt, parse_review_response
 from rules.types import RuleType
@@ -48,13 +50,17 @@ def test_prompt_contains_previous_focus():
     assert "accomplished" in prompt
 
 
-def test_prompt_rejects_game_with_no_negative_rules():
-    rules = [RuleType(rule_name="Good Early CS", message="cs good", severity=1)]
-    try:
-        build_review_prompt(MATCH_SUMMARY, rules, None, None)
-        raise AssertionError("expected ValueError")
-    except ValueError:
-        pass
+def test_clean_game_response_has_no_drill():
+    parsed = parse_review_response(json.dumps({"review": "Clean game."}), [])
+    assert parsed == {"review": "Clean game.", "focus": None}
+
+
+def test_drill_outside_the_negative_rules_is_rejected():
+    content = json.dumps(
+        {"review": "r", "focus": {"rule_name": "Poor Early Levels", "text": "t"}}
+    )
+    with pytest.raises(ValueError):
+        parse_review_response(content, make_rules())
 
 
 def test_parses_plain_json():
@@ -64,7 +70,7 @@ def test_parses_plain_json():
             "focus": {"rule_name": "Poor Early CS", "text": "Farm safer."},
         }
     )
-    parsed = parse_review_response(content)
+    parsed = parse_review_response(content, make_rules())
     assert parsed["review"] == "You died a lot early."
     assert parsed["focus"]["rule_name"] == "Poor Early CS"
 
@@ -80,19 +86,16 @@ def test_parses_fenced_json():
         )
         + "\n```"
     )
-    parsed = parse_review_response(content)
+    parsed = parse_review_response(content, make_rules())
     assert parsed["focus"]["rule_name"] == "Poor Vision Control"
 
 
 def test_parses_json_with_surrounding_text():
-    content = (
-        "Here is my review: "
-        + json.dumps(
-            {
-                "review": "Short review.",
-                "focus": {"rule_name": "Poor Early CS", "text": "Farm safer."},
-            }
-        )
+    content = "Here is my review: " + json.dumps(
+        {
+            "review": "Short review.",
+            "focus": {"rule_name": "Poor Early CS", "text": "Farm safer."},
+        }
     )
-    parsed = parse_review_response(content)
+    parsed = parse_review_response(content, make_rules())
     assert parsed["focus"]["text"] == "Farm safer."
