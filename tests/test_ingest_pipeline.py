@@ -50,3 +50,108 @@ def test_ingest_single_match_returns_true_for_already_ingested(temp_db, monkeypa
     monkeypatch.setattr(pipeline, "fetch_match_timeline", fail_if_called)
 
     assert pipeline.ingest_single_match("NA1_1", "puuid-1", ranked_only=False) is True
+
+
+CAPTURE_STARTED_MS = 1_700_000_000_000
+RIOT_PUUID = "riot-puuid-me"
+
+
+def install_fake_riot(monkeypatch):
+    from tests.riot_fakes import FakeRiotApi
+
+    fake_riot = FakeRiotApi(RIOT_PUUID)
+    fake_riot.install(monkeypatch)
+    return fake_riot
+
+
+def ended_after_capture_start():
+    return CAPTURE_STARTED_MS + 30 * 60 * 1000
+
+
+def test_find_finished_match_rejects_a_game_that_ended_before_capture(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.publish(
+        make_riot_match("NA1_OLD", RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS - 60_000)
+    )
+
+    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+
+    assert found is None
+    assert db.get_match("NA1_OLD", RIOT_PUUID) is None
+
+
+def test_find_finished_match_rejects_a_different_champion(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.publish(
+        make_riot_match("NA1_OTHER", RIOT_PUUID, "Caitlyn", ended_after_capture_start())
+    )
+
+    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+
+    assert found is None
+    assert db.get_match("NA1_OTHER", RIOT_PUUID) is None
+
+
+def test_find_finished_match_stores_the_matching_game_with_full_riot_data(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.publish(
+        make_riot_match("NA1_OLD", RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS - 60_000)
+    )
+    fake_riot.publish(
+        make_riot_match("NA1_NEW", RIOT_PUUID, "Jhin", ended_after_capture_start())
+    )
+
+    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+
+    assert found == "NA1_NEW"
+    stored = db.get_match("NA1_NEW", RIOT_PUUID)
+    assert stored is not None
+    assert stored["win"] is True
+    assert stored["vision_score"] == 25
+    assert stored["total_damage_dealt_to_champions"] == 27000
+    assert stored["gold_diff_at_15"] == 500
+
+
+def test_find_finished_match_matches_display_names_to_riot_names(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.publish(
+        make_riot_match("NA1_MF", RIOT_PUUID, "MissFortune", ended_after_capture_start())
+    )
+
+    found = pipeline.find_finished_riot_match(
+        RIOT_PUUID, "Miss Fortune", CAPTURE_STARTED_MS
+    )
+
+    assert found == "NA1_MF"
+
+
+def test_find_finished_match_returns_none_while_riot_has_not_published(temp_db, monkeypatch):
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.newest_first = ["NA1_NOT_READY"]
+
+    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+
+    assert found is None
+
+
+def test_find_finished_match_does_not_refetch_stored_matches(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.publish(
+        make_riot_match("NA1_STORED", RIOT_PUUID, "Jhin", ended_after_capture_start())
+    )
+    db.insert_match(make_match("NA1_STORED", RIOT_PUUID))
+
+    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+
+    assert found is None
+    assert fake_riot.fetched_match_ids == []

@@ -1,4 +1,4 @@
-import threading
+import time
 
 import pytest
 
@@ -102,3 +102,193 @@ def test_local_account_is_keyless(clean_db):
 def test_monitor_silent_without_focus_item(clean_db):
     loop = WatchLoop(clean_db, "Me#1103", notify=lambda m: None)
     assert loop.run_goal_monitor() is None
+
+
+RIOT_PUUID = "riot-puuid-me"
+KEY_LINK = "https://developer.riotgames.com/"
+
+
+class FakeClock:
+    def __init__(self):
+        self.seconds = 1_000_000.0
+
+    def now(self):
+        return self.seconds
+
+    def advance(self, seconds):
+        self.seconds += seconds
+
+
+class ReviewRecorder:
+    def __init__(self):
+        self.match_summaries: list[dict] = []
+
+    def generate_review(
+        self, match_summary, rules, previous_focus, previous_outcome, coach_lines=None
+    ):
+        self.match_summaries.append(match_summary)
+        return {
+            "review": "good game",
+            "focus": {"rule_name": "Poor Vision Control", "text": "ward more"},
+        }
+
+
+def reviewed_match_ids():
+    return [row["match_id"] for row in watch_loop_module.db.get_recent_reviews()]
+
+
+@pytest.fixture
+def riot_setup(clean_db, monkeypatch):
+    import coach.loop
+    from tests.riot_fakes import FakeRiotApi
+
+    fake_riot = FakeRiotApi(RIOT_PUUID)
+    fake_riot.install(monkeypatch)
+    recorder = ReviewRecorder()
+    monkeypatch.setattr(coach.loop, "generate_review", recorder.generate_review)
+    monkeypatch.setenv("RIOT_API_KEY", "test-key")
+    clock = FakeClock()
+    messages: list[str] = []
+    loop = WatchLoop(clean_db, "Me#1103", notify=messages.append, now=clock.now)
+    return loop, fake_riot, recorder, clock, messages
+
+
+def play_one_game(loop, monkeypatch, champion="Jhin"):
+    in_game = {"gameData": {"gameMode": "CLASSIC", "gameTime": 600.0}}
+    game_sequence = [in_game, in_game] + [None] * 7
+    calls = {"n": 0}
+
+    def fake_live_game():
+        game = game_sequence[min(calls["n"], len(game_sequence) - 1)]
+        calls["n"] += 1
+        return game
+
+    monkeypatch.setattr(watch_loop_module.live_client, "get_live_game", fake_live_game)
+    monkeypatch.setattr(
+        watch_loop_module.live_client,
+        "get_playerlist",
+        lambda: [make_player("Me#1103", champion)],
+    )
+    monkeypatch.setattr(
+        watch_loop_module.live_client, "get_active_player_name", lambda: "Me#1103"
+    )
+    monkeypatch.setattr(watch_loop_module.live_client, "get_event_data", lambda: None)
+
+    local_puuid = loop.local_account("Me#1103")
+    for _ in range(len(game_sequence)):
+        loop.poll(local_puuid)
+    assert loop.watcher.state == "idle"
+    return local_puuid
+
+
+def publish_the_game_just_played(fake_riot, champion="Jhin"):
+    from tests.riot_fakes import make_riot_match
+
+    game_end_ms = int(time.time() * 1000) + 60_000
+    fake_riot.publish(make_riot_match("NA1_REAL", RIOT_PUUID, champion, game_end_ms))
+
+
+def test_review_waits_for_riot_match_and_uses_its_data(riot_setup, monkeypatch):
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    loop.connect_riot_account()
+
+    local_puuid = play_one_game(loop, monkeypatch)
+    assert reviewed_match_ids() == []
+
+    clock.advance(30)
+    loop.poll(local_puuid)
+    assert reviewed_match_ids() == []
+
+    publish_the_game_just_played(fake_riot)
+    clock.advance(30)
+    loop.poll(local_puuid)
+
+    assert reviewed_match_ids() == ["NA1_REAL"]
+    stored = watch_loop_module.db.get_match("NA1_REAL", RIOT_PUUID)
+    assert stored is not None
+    assert stored["win"] is True
+    assert stored["vision_score"] == 25
+    assert recorder.match_summaries[0]["vision_score"] == 25
+
+
+def test_capture_row_is_reviewed_when_riot_data_never_arrives(riot_setup, monkeypatch):
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    loop.connect_riot_account()
+
+    local_puuid = play_one_game(loop, monkeypatch)
+    clock.advance(14 * 60)
+    loop.poll(local_puuid)
+    assert reviewed_match_ids() == []
+
+    clock.advance(60)
+    loop.poll(local_puuid)
+
+    reviewed = reviewed_match_ids()
+    assert len(reviewed) == 1
+    assert reviewed[0].startswith("LIVE_")
+    assert recorder.match_summaries[0]["win"] is None
+
+
+def test_key_rejected_at_startup_points_to_portal_and_reviews_capture(
+    riot_setup, monkeypatch
+):
+    from ingest.riot_client import RiotKeyRejected
+
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    fake_riot.error = RiotKeyRejected("401")
+    loop.connect_riot_account()
+    assert any(KEY_LINK in message for message in messages)
+
+    play_one_game(loop, monkeypatch)
+
+    reviewed = reviewed_match_ids()
+    assert len(reviewed) == 1
+    assert reviewed[0].startswith("LIVE_")
+
+
+def test_key_rejected_during_lookup_points_to_portal_and_reviews_capture(
+    riot_setup, monkeypatch
+):
+    from ingest.riot_client import RiotKeyRejected
+
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    loop.connect_riot_account()
+    fake_riot.error = RiotKeyRejected("403")
+
+    play_one_game(loop, monkeypatch)
+
+    assert any(KEY_LINK in message for message in messages)
+    reviewed = reviewed_match_ids()
+    assert len(reviewed) == 1
+    assert reviewed[0].startswith("LIVE_")
+
+
+def test_riot_server_errors_are_retried_later(riot_setup, monkeypatch):
+    from ingest.riot_client import RiotError
+
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    loop.connect_riot_account()
+    fake_riot.error = RiotError("503")
+
+    local_puuid = play_one_game(loop, monkeypatch)
+    assert reviewed_match_ids() == []
+
+    fake_riot.error = None
+    publish_the_game_just_played(fake_riot)
+    clock.advance(30)
+    loop.poll(local_puuid)
+
+    assert reviewed_match_ids() == ["NA1_REAL"]
+
+
+def test_without_a_key_the_capture_row_is_reviewed_right_away(riot_setup, monkeypatch):
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    monkeypatch.delenv("RIOT_API_KEY")
+    fake_riot.error = AssertionError("Riot API must not be called without a key")
+    loop.connect_riot_account()
+
+    play_one_game(loop, monkeypatch)
+
+    reviewed = reviewed_match_ids()
+    assert len(reviewed) == 1
+    assert reviewed[0].startswith("LIVE_")

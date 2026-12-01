@@ -304,7 +304,10 @@ def get_match(match_id: str, puuid: str) -> dict | None:
     if row is None:
         return None
     columns = [column[0] for column in _cur().description]
-    return dict(zip(columns, row))
+    match = dict(zip(columns, row))
+    if match["win"] is not None:
+        match["win"] = bool(match["win"])
+    return match
 
 
 

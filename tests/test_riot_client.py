@@ -1,0 +1,53 @@
+import pytest
+
+import ingest.riot_client as riot_client
+from ingest.riot_client import RiotError, RiotKeyRejected, RiotNotFound
+
+
+class FakeResponse:
+    def __init__(self, status_code, body=None):
+        self.status_code = status_code
+        self.body = body or {}
+        self.text = str(self.body)
+
+    def json(self):
+        return self.body
+
+
+def answer_every_request_with(monkeypatch, response):
+    requests_seen = []
+
+    def fake_get(url, headers=None, timeout=None):
+        requests_seen.append({"url": url, "timeout": timeout})
+        return response
+
+    monkeypatch.setattr(riot_client.requests, "get", fake_get)
+    return requests_seen
+
+
+@pytest.mark.parametrize("status_code", [401, 403])
+def test_rejected_key_raises_key_rejected(monkeypatch, status_code):
+    answer_every_request_with(monkeypatch, FakeResponse(status_code))
+    with pytest.raises(RiotKeyRejected):
+        riot_client.fetch_match("NA1_1")
+
+
+def test_missing_match_raises_not_found(monkeypatch):
+    answer_every_request_with(monkeypatch, FakeResponse(404))
+    with pytest.raises(RiotNotFound):
+        riot_client.fetch_match_timeline("NA1_1")
+
+
+def test_server_error_raises_riot_error(monkeypatch):
+    answer_every_request_with(monkeypatch, FakeResponse(500))
+    with pytest.raises(RiotError) as raised:
+        riot_client.fetch_match_ids("puuid-1", 3)
+    assert not isinstance(raised.value, (RiotKeyRejected, RiotNotFound))
+
+
+def test_ok_response_returns_body_and_sets_a_timeout(monkeypatch):
+    requests_seen = answer_every_request_with(
+        monkeypatch, FakeResponse(200, {"puuid": "riot-puuid"})
+    )
+    assert riot_client.fetch_puuid("Me", "1103") == "riot-puuid"
+    assert requests_seen[0]["timeout"] == 10
