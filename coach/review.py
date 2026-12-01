@@ -15,15 +15,7 @@ def build_review_prompt(
     previous_outcome: str | None,
     coach_lines: list[str] | None = None,
 ) -> str:
-    negative = negative_rules(rules)
-    if not negative:
-        raise ValueError("no negative rules found; nothing to review")
-
-    rule_lines = [
-        f"- {rule.rule_name} (severity {rule.severity}): {rule.message}"
-        for rule in negative
-    ]
-    rule_names = [rule.rule_name for rule in negative]
+    drill_choices = negative_rules(rules)
 
     result = match_summary["win"]
     result_text = (
@@ -40,9 +32,18 @@ def build_review_prompt(
         f"Gold at 10 min: {match_summary['gold_at_10']}",
         f"Gold diff vs lane opponent at 15 min: {match_summary['gold_diff_at_15']}",
         "",
-        "Findings from the analysis engine:",
-        "\n".join(rule_lines),
     ]
+
+    if drill_choices:
+        lines += [
+            "Findings from the analysis engine:",
+            "\n".join(
+                f"- {rule.rule_name} (severity {rule.severity}): {rule.message}"
+                for rule in drill_choices
+            ),
+        ]
+    else:
+        lines.append("The analysis engine found no problems in this game.")
 
     if coach_lines:
         lines += [
@@ -60,20 +61,30 @@ def build_review_prompt(
             "Open the review by addressing that outcome in one or two sentences.",
         ]
 
-    lines += [
-        "",
-        "Then pick ONE focus item for the next game. It must be a rule the",
-        "player should avoid triggering. Choose the rule_name from this list:",
-        ", ".join(rule_names),
-        "",
-        'Reply with ONLY this JSON (no markdown fences):',
-        '{"review": "<2-4 sentences, plain text>", '
-        '"focus": {"rule_name": "<rule_name from the list>", "text": "<one actionable sentence>"}}',
-    ]
+    if drill_choices:
+        lines += [
+            "",
+            "Then pick ONE focus item for the next game. It must be a rule the",
+            "player should avoid triggering. Choose the rule_name from this list:",
+            ", ".join(rule.rule_name for rule in drill_choices),
+            "",
+            'Reply with ONLY this JSON (no markdown fences):',
+            '{"review": "<2-4 sentences, plain text>", '
+            '"focus": {"rule_name": "<rule_name from the list>", "text": "<one actionable sentence>"}}',
+        ]
+    else:
+        lines += [
+            "",
+            "Say what went well and what the player should keep doing.",
+            "Do not give a new focus item.",
+            "",
+            'Reply with ONLY this JSON (no markdown fences):',
+            '{"review": "<2-4 sentences, plain text>"}',
+        ]
     return "\n".join(lines)
 
 
-def parse_review_response(content: str) -> dict:
+def parse_review_response(content: str, drill_choices: list[RuleType]) -> dict:
     cleaned = content.strip()
     if cleaned.startswith("```"):
         cleaned = cleaned.split("\n", 1)[1]
@@ -84,13 +95,40 @@ def parse_review_response(content: str) -> dict:
         if start != -1 and end != -1:
             cleaned = cleaned[start : end + 1]
     parsed = json.loads(cleaned)
+    if not drill_choices:
+        return {"review": parsed["review"], "focus": None}
     return {
         "review": parsed["review"],
         "focus": {
-            "rule_name": parsed["focus"]["rule_name"],
+            "rule_name": engine_rule_name(parsed["focus"]["rule_name"], drill_choices),
             "text": parsed["focus"]["text"],
         },
     }
+
+
+def engine_rule_name(chosen_name: str, drill_choices: list[RuleType]) -> str:
+    for rule in drill_choices:
+        if rule.rule_name.lower() == chosen_name.lower():
+            return rule.rule_name
+    raise ValueError(f"model chose a drill that did not fire this game: {chosen_name}")
+
+
+def ask_model(prompt: str) -> str:
+    from openai import OpenAI
+
+    client = OpenAI(
+        api_key=os.environ["LLM_API_KEY"],
+        base_url=os.environ.get("LLM_BASE_URL", DEFAULT_BASE_URL),
+    )
+    model = os.environ.get("LEAGUEIQ_MODEL", DEFAULT_MODEL)
+    response = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    content = response.choices[0].message.content
+    if content is None:
+        raise RuntimeError("model returned an empty response")
+    return content
 
 
 def generate_review(
@@ -100,21 +138,7 @@ def generate_review(
     previous_outcome: str | None,
     coach_lines: list[str] | None = None,
 ) -> dict:
-    from openai import OpenAI
-
-    client = OpenAI(
-        api_key=os.environ["LLM_API_KEY"],
-        base_url=os.environ.get("LLM_BASE_URL", DEFAULT_BASE_URL),
-    )
-    model = os.environ.get("LEAGUEIQ_MODEL", DEFAULT_MODEL)
     prompt = build_review_prompt(
         match_summary, rules, previous_focus, previous_outcome, coach_lines
     )
-    response = client.chat.completions.create(
-        model=model,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    content = response.choices[0].message.content
-    if content is None:
-        raise RuntimeError("model returned an empty response")
-    return parse_review_response(content)
+    return parse_review_response(ask_model(prompt), negative_rules(rules))

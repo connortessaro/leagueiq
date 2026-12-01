@@ -151,3 +151,53 @@ def family_for_rule(rule_name: str) -> RuleFamily | None:
             if focus.lower() == lowered:
                 return family
     return None
+
+
+RULE_GROUPS: dict[str, tuple[str, ...]] = {
+    **{family.feature_name: family.focus_rules for family in FAMILIES},
+    "gold_diff_at_15": (
+        "Strong Gold Lead",
+        "Slight Gold Lead",
+        "Slight Gold Deficit",
+        "Significant Gold Deficit",
+    ),
+    "xp_at_10": ("Good Early XP", "Decent Early XP", "Poor Early XP"),
+    "gold_per_min": (
+        "Excellent Gold Income",
+        "Good Gold Income",
+        "Average Gold Income",
+        "Poor Gold Income",
+    ),
+    "dragon_participation": (
+        "Great Dragon Participation",
+        "Good Dragon Participation",
+        "Low Dragon Participation",
+        "No Dragon Participation",
+    ),
+    "herald_participation": ("Herald Participation", "No Herald Participation"),
+    "baron_participation": ("Baron Participation", "No Baron Participation"),
+    "structure_participation": ("Strong Structure Pressure", "No Structure Pressure"),
+    "kill_participation": (
+        "Excellent Kill Participation",
+        "Good Kill Participation",
+        "Average Kill Participation",
+        "Poor Kill Participation",
+    ),
+    "damage_per_min": (
+        "Very High Damage Output",
+        "High Damage Output",
+        "Average Damage Output",
+        "Below Average Damage Output",
+        "Low Damage Output",
+    ),
+}
+
+GROUP_BY_LOWERCASE_RULE_NAME = {
+    rule_name.lower(): feature_name
+    for feature_name, rule_names in RULE_GROUPS.items()
+    for rule_name in rule_names
+}
+
+
+def group_for_rule(rule_name: str) -> str | None:
+    return GROUP_BY_LOWERCASE_RULE_NAME.get(rule_name.lower())
