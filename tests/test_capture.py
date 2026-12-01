@@ -97,3 +97,38 @@ def test_on_poll_returns_mark_only_for_new_bucket():
     assert second is not None
     assert second.bucket == 4
     assert capture.session_key == session_key
+
+
+def test_live_capture_without_gold_stores_gold_as_missing_not_zero():
+    capture = GameCapture()
+    feed_me(capture, 595.0, 7, 60, 0)
+    feed_me(capture, 890.0, 9, 90, 0, opponent_gold=0)
+    feed_me(capture, 1200.0, 11, 130, 0)
+    row = capture.finalize("NA1_X", "local:Me#1103", match_date=1000)
+
+    assert all(mark.gold is None for mark in capture.marks)
+    assert row["gold_earned"] is None
+    assert row["gold_at_10"] is None
+    assert row["gold_diff_at_15"] is None
+
+
+def test_live_row_without_gold_raises_no_gold_rules(tmp_path):
+    import storage.db as db
+    from features.feature_builder import build_features
+    from rules.rules_engine import evaluate_rules
+
+    capture = GameCapture()
+    feed_me(capture, 595.0, 7, 60, 0)
+    feed_me(capture, 1200.0, 11, 130, 0)
+    row = capture.finalize(None, "local:Me#1103", match_date=1000)
+    row["match_id"] = "LIVE_1000"
+    db.open_connection(str(tmp_path / "live.db"))
+    db.init_db()
+    db.insert_match(row)
+    build_features("LIVE_1000", "local:Me#1103")
+    feature_names = {f["feature_name"] for f in db.get_features("LIVE_1000", "local:Me#1103")}
+    rule_names = {r.rule_name for r in evaluate_rules("LIVE_1000", "local:Me#1103")}
+    db.close_connection()
+
+    assert not {"gold_per_min", "gold_total", "gold_at_10", "gold_diff_at_15"} & feature_names
+    assert not any("Gold" in name for name in rule_names)

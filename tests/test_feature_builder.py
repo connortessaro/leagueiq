@@ -67,6 +67,38 @@ def test_build_features_computes_per_minute_values(tmp_path):
     assert values["cs_total"] == 210
 
 
+def test_deaths_become_deaths_per_10_min(tmp_path):
+    seed_match(tmp_path)
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert values["deaths_per_10_min"] == 1.6
+
+
+def test_missing_deaths_make_no_deaths_feature(tmp_path):
+    db.open_connection(str(tmp_path / "test.db"))
+    db.init_db()
+    db.insert_match(match_row("NA1_1", "p1", deaths=None))
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert "deaths_per_10_min" not in values
+
+
+def test_eleven_deaths_in_a_long_game_are_flagged_end_to_end(tmp_path):
+    db.open_connection(str(tmp_path / "test.db"))
+    db.init_db()
+    db.insert_match(match_row("NA1_1", "p1", deaths=11, game_duration=2275))
+    build_features("NA1_1", "p1")
+    rules = evaluate_rules("NA1_1", "p1")
+    db.close_connection()
+
+    flagged = {rule.rule_name: rule.severity for rule in rules}
+    assert flagged["Many Deaths"] == 4
+
+
 def test_build_features_is_idempotent(tmp_path):
     seed_match(tmp_path)
     build_features("NA1_1", "p1")
@@ -116,7 +148,7 @@ def test_rules_cover_all_match_stats_end_to_end(tmp_path):
     names = [rule.rule_name for rule in rules]
     assert "Excellent Gold Income" in names
     assert "Good Early CS" in names
-    assert "Decent Early XP" in names
+    assert "Good Early XP" in names
     assert "Strong Gold Lead" in names
     assert "Average Damage Output" in names
     assert "Good Vision Control" in names

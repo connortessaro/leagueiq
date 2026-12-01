@@ -375,6 +375,83 @@ def insert_focus_item(item: dict) -> int:
 
 
 @locked
+def delete_features(match_id: str, puuid: str) -> None:
+    _cur().execute(
+        "DELETE FROM features WHERE match_id = ? AND puuid = ?", (match_id, puuid)
+    )
+    _conn().commit()
+
+
+@locked
+def get_match_rules(match_id: str, puuid: str) -> list[dict]:
+    _cur().execute(
+        "SELECT rule_name, severity FROM match_rules WHERE match_id = ? AND puuid = ?",
+        (match_id, puuid),
+    )
+    return [
+        {"rule_name": row[0], "severity": row[1]} for row in _cur().fetchall()
+    ]
+
+
+@locked
+def get_live_matches() -> list[dict]:
+    _cur().execute(
+        "SELECT match_id, puuid, champion_name, match_date FROM matches "
+        "WHERE substr(match_id, 1, 5) = 'LIVE_'"
+    )
+    columns = [column[0] for column in _cur().description]
+    return [dict(zip(columns, row)) for row in _cur().fetchall()]
+
+
+@locked
+def get_riot_matches() -> list[dict]:
+    _cur().execute(
+        "SELECT match_id, puuid, champion_name, match_date, game_duration FROM matches "
+        "WHERE substr(match_id, 1, 5) != 'LIVE_'"
+    )
+    columns = [column[0] for column in _cur().description]
+    return [dict(zip(columns, row)) for row in _cur().fetchall()]
+
+
+@locked
+def merge_live_match_into(live_match_id: str, riot_match_id: str) -> None:
+    riot_match_has_review = (
+        _cur()
+        .execute("SELECT 1 FROM reviews WHERE match_id = ?", (riot_match_id,))
+        .fetchone()
+        is not None
+    )
+    if riot_match_has_review:
+        _cur().execute("DELETE FROM reviews WHERE match_id = ?", (live_match_id,))
+    else:
+        _cur().execute(
+            "UPDATE reviews SET match_id = ? WHERE match_id = ?",
+            (riot_match_id, live_match_id),
+        )
+    _cur().execute(
+        "UPDATE focus_items SET match_id = ? WHERE match_id = ?",
+        (riot_match_id, live_match_id),
+    )
+    _cur().execute(
+        "UPDATE focus_items SET checked_match_id = ? WHERE checked_match_id = ?",
+        (riot_match_id, live_match_id),
+    )
+    _cur().execute(
+        "UPDATE live_tips SET match_id = ? WHERE match_id = ?",
+        (riot_match_id, live_match_id),
+    )
+    for table in ("features", "match_rules", "events", "matches"):
+        _cur().execute(f"DELETE FROM {table} WHERE match_id = ?", (live_match_id,))
+    _conn().commit()
+
+
+@locked
+def get_all_match_ids() -> list[tuple[str, str]]:
+    _cur().execute("SELECT match_id, puuid FROM matches ORDER BY match_date DESC")
+    return [(row[0], row[1]) for row in _cur().fetchall()]
+
+
+@locked
 def replace_match_rules(match_id: str, puuid: str, rules: list) -> None:
     _cur().execute(
         "DELETE FROM match_rules WHERE match_id = ? AND puuid = ?",

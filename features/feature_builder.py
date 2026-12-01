@@ -26,6 +26,15 @@ def extract_features(match_id: str, puuid: str) -> list[dict]:
                 "puuid": match["puuid"],
             }
         )
+    if match["deaths"] is not None:
+        features.append(
+            {
+                "feature_name": "deaths_per_10_min",
+                "feature_value": match["deaths"] * 10 / minutes,
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
     if match["kill_participation"] is not None:
         features.append(
             {

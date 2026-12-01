@@ -15,9 +15,9 @@ class RuleFamily:
 
 
 def score_levels(value: float) -> RuleType:
-    if value >= 8:
-        return RuleType("Good Early Levels", "Player hit a strong level at 10 minutes.", 1)
     if value >= 7:
+        return RuleType("Good Early Levels", "Player hit a strong level at 10 minutes.", 1)
+    if value >= 6:
         return RuleType("Decent Early Levels", "Player had an average level at 10 minutes.", 2)
     return RuleType("Poor Early Levels", "Player was behind on levels at 10 minutes.", 4)
 
@@ -103,6 +103,34 @@ def score_deaths(count: float) -> RuleType:
     return RuleType("Early Death", "Player died once in the early game.", 3)
 
 
+MANY_DEATHS_PER_10_MIN = 2.5
+
+
+def live_total_deaths(game_time: float, me: dict, context: dict) -> str | None:
+    minutes = game_time / 60
+    if minutes < 10:
+        return None
+    deaths = int((me.get("scores") or {}).get("deaths") or 0)
+    pace = deaths * 10 / minutes
+    if pace < MANY_DEATHS_PER_10_MIN:
+        return None
+    return (
+        f"Drill check (deaths): {deaths} deaths at {minutes:.0f} min, "
+        f"{pace:.1f} per 10 min. Stay behind your frontline and "
+        "do not step up without vision."
+    )
+
+
+def score_deaths_per_10_min(value: float) -> RuleType:
+    if value < 1.5:
+        return RuleType("Few Deaths", "Player died rarely for the length of the game.", 1)
+    if value < MANY_DEATHS_PER_10_MIN:
+        return RuleType("Average Deaths", "Player had an average number of deaths.", 2)
+    if value < 3.5:
+        return RuleType("Many Deaths", "Player died often across the game.", 4)
+    return RuleType("Too Many Deaths", "Player died far too often across the game.", 5)
+
+
 FAMILIES = (
     RuleFamily(
         key="levels",
@@ -137,6 +165,13 @@ FAMILIES = (
         focus_rules=("Early Death", "Early Deaths"),
         score=score_deaths,
         live=live_deaths,
+    ),
+    RuleFamily(
+        key="total_deaths",
+        feature_name="deaths_per_10_min",
+        focus_rules=("Few Deaths", "Average Deaths", "Many Deaths", "Too Many Deaths"),
+        score=score_deaths_per_10_min,
+        live=live_total_deaths,
     ),
 )
 

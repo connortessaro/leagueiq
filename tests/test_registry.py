@@ -22,9 +22,9 @@ def rule_names(rules):
 @pytest.mark.parametrize(
     "level, rule_name, severity",
     [
-        (8, "Good Early Levels", 1),
-        (7, "Decent Early Levels", 2),
-        (6, "Poor Early Levels", 4),
+        (7, "Good Early Levels", 1),
+        (6, "Decent Early Levels", 2),
+        (5, "Poor Early Levels", 4),
     ],
 )
 def test_levels_boundaries(level, rule_name, severity):
@@ -96,7 +96,7 @@ def test_engine_cs_names_unchanged(value, rule_name):
 
 @pytest.mark.parametrize(
     "value, rule_name",
-    [(8, "Good Early Levels"), (7, "Decent Early Levels"), (6, "Poor Early Levels")],
+    [(7, "Good Early Levels"), (6, "Decent Early Levels"), (5, "Poor Early Levels")],
 )
 def test_engine_level_names_unchanged(value, rule_name):
     assert rule_names(early_game_check([feature("level_at_10", value)])) == [rule_name]
