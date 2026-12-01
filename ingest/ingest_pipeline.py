@@ -1,6 +1,5 @@
-import time
-
 from ingest.riot_client import (
+    RiotNotFound,
     fetch_puuid,
     fetch_match_ids,
     fetch_match,
@@ -59,29 +58,47 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
     return True
 
 
-def resolve_newest_match_id(puuid: str) -> str | None:
-    fetched = fetch_match_ids(puuid, 5)
-    new_ids = new_matches(fetched, puuid)
-    return new_ids[0] if new_ids else None
+RIOT_CHAMPION_NAMES = {
+    "wukong": "monkeyking",
+    "nunuwillump": "nunu",
+    "renataglasc": "renata",
+}
 
 
-def wait_for_match_data(
-    match_id: str | None, puuid: str, timeout_seconds: int = 600
+def riot_champion_key(champion_name: str) -> str:
+    letters_only = "".join(ch for ch in champion_name.lower() if ch.isalnum())
+    return RIOT_CHAMPION_NAMES.get(letters_only, letters_only)
+
+
+def is_the_captured_game(
+    match: dict, riot_puuid: str, champion_name: str, capture_started_ms: int
+) -> bool:
+    info = match["info"]
+    if info.get("gameEndTimestamp", 0) < capture_started_ms:
+        return False
+    captured_champion = riot_champion_key(champion_name)
+    return any(
+        participant["puuid"] == riot_puuid
+        and riot_champion_key(participant["championName"]) == captured_champion
+        for participant in info["participants"]
+    )
+
+
+def find_finished_riot_match(
+    riot_puuid: str, champion_name: str, capture_started_ms: int
 ) -> str | None:
-    deadline = time.monotonic() + timeout_seconds
-    while time.monotonic() < deadline:
-        if match_id is None:
-            match_id = resolve_newest_match_id(puuid)
-            if match_id is None:
-                time.sleep(30)
+    candidate_ids = new_matches(fetch_match_ids(riot_puuid, 3), riot_puuid)
+    try:
+        for match_id in candidate_ids:
+            match = fetch_match(match_id)
+            if not is_the_captured_game(
+                match, riot_puuid, champion_name, capture_started_ms
+            ):
                 continue
-        try:
-            if ingest_single_match(match_id, puuid, ranked_only=False):
-                return match_id
-            return None
-        except Exception:
-            # Riot has not published the match yet; keep waiting.
-            time.sleep(30)
+            stored = ingest_single_match(match_id, riot_puuid, ranked_only=False)
+            return match_id if stored else None
+    except RiotNotFound:
+        return None
     return None
 
 
