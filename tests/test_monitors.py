@@ -61,3 +61,44 @@ def test_deaths_monitor_needs_two_early_deaths():
     line = monitor.check(500.0, make_me(6, 40), [], 2)
     assert line is not None
     assert monitor.check(700.0, make_me(7, 50), [], 2) is None
+
+
+def make_me_with_deaths(deaths):
+    return {"level": 12, "scores": {"creepScore": 100, "deaths": deaths}, "items": []}
+
+
+def test_total_deaths_monitor_belongs_to_the_total_deaths_family():
+    for rule_name in ("Many Deaths", "Too Many Deaths"):
+        family = GoalMonitor(rule_name).family
+        assert family is not None
+        assert family.key == "total_deaths"
+
+
+def test_total_deaths_monitor_stays_silent_before_10_min():
+    monitor = GoalMonitor("Many Deaths")
+    assert monitor.check(500.0, make_me_with_deaths(4), [], 4) is None
+
+
+def test_total_deaths_monitor_stays_silent_when_pace_is_under_the_limit():
+    monitor = GoalMonitor("Many Deaths")
+    assert monitor.check(1200.0, make_me_with_deaths(4), [], 4) is None
+
+
+def test_total_deaths_monitor_fires_at_the_limit():
+    monitor = GoalMonitor("Many Deaths")
+    line = monitor.check(1200.0, make_me_with_deaths(5), [], 5)
+    assert line is not None
+    assert "Drill check (deaths)" in line
+    assert "5 deaths at 20 min" in line
+
+
+def test_total_deaths_monitor_fires_late_in_a_long_game():
+    monitor = GoalMonitor("Many Deaths")
+    line = monitor.check(2250.0, make_me_with_deaths(11), [], 11)
+    assert line is not None
+    assert "11 deaths at 38 min" in line
+
+
+def test_total_deaths_monitor_reads_missing_scores_as_no_deaths():
+    monitor = GoalMonitor("Many Deaths")
+    assert monitor.check(1200.0, {"level": 9}, [], 0) is None

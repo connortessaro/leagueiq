@@ -5,9 +5,6 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
-
-from coach.loop import process_finished_match
 from features.feature_builder import build_features
 from ingest.ingest_pipeline import ingest_account, ingest_matches
 from live.watch_loop import run_headless
@@ -15,8 +12,9 @@ from report.report_builder import build_match_report
 from rules.rules_engine import evaluate_rules
 import storage.db as db
 
+load_dotenv()
+
 DEFAULT_DB_PATH = os.path.join(os.path.dirname(__file__), "match_autopsy.db")
-DASHBOARD_URL = "http://localhost:8501"
 
 
 def run_browse():

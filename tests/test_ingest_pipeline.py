@@ -155,3 +155,24 @@ def test_find_finished_match_does_not_refetch_stored_matches(temp_db, monkeypatc
 
     assert found is None
     assert fake_riot.fetched_match_ids == []
+
+
+def test_ingesting_a_riot_game_removes_the_live_copy_of_it(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    game_end_ms = ended_after_capture_start()
+    fake_riot.publish(make_riot_match("NA1_NEW", RIOT_PUUID, "Jhin", game_end_ms))
+    db.insert_match(
+        make_match(
+            "LIVE_1",
+            "local:me#1103",
+            match_date=game_end_ms + 30_000,
+            champion_name="Jhin",
+        )
+    )
+
+    pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+
+    assert db.get_match("LIVE_1", "local:me#1103") is None
+    assert db.get_match("NA1_NEW", RIOT_PUUID) is not None

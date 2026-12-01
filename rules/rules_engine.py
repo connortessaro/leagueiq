@@ -2,6 +2,9 @@ import storage.db as db
 from rules.registry import FAMILIES_BY_FEATURE
 from rules.types import RuleType
 
+LEVEL_6_XP = 2400
+LEVEL_7_XP = 3180
+
 
 def evaluate_rules(match_id: str, puuid: str) -> list[RuleType]:
     features = db.get_features(match_id, puuid)
@@ -61,13 +64,13 @@ def early_game_check(features: list[dict]) -> list[RuleType]:
             triggered_rules.append(rule)
         elif feature_name == "xp_at_10":
             xp_at_10 = feature_value
-            if xp_at_10 >= 5000:
+            if xp_at_10 >= LEVEL_7_XP:
                 rule = RuleType(
                     rule_name="Good Early XP",
                     message="Player had good experience at 10 minutes.",
                     severity=1,
                 )
-            elif xp_at_10 >= 4000:
+            elif xp_at_10 >= LEVEL_6_XP:
                 rule = RuleType(
                     rule_name="Decent Early XP",
                     message="Player had average experience at 10 minutes.",
@@ -284,6 +287,10 @@ def combat_stat_check(features: list[dict]) -> list[RuleType]:
                     severity=4,
                 )
             triggered_rules.append(rule)
+        elif feature["feature_name"] == "deaths_per_10_min":
+            triggered_rules.append(
+                FAMILIES_BY_FEATURE["deaths_per_10_min"].score(feature["feature_value"])
+            )
         elif feature["feature_name"] == "damage_per_min":
             dpm = feature["feature_value"]
             if dpm < 300:

@@ -12,6 +12,8 @@ from ingest.formatters import (
     format_match_events,
     new_matches,
 )
+from ingest.champion_names import riot_champion_key
+from ingest.live_duplicates import merge_live_duplicates
 import storage.db as db
 
 
@@ -45,6 +47,7 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
         formatted_match.update(checkpoints)
 
     db.insert_match(formatted_match)
+    merge_live_duplicates()
 
     participant_id = get_participant_id(match, puuid)
     if participant_id is None:
@@ -56,18 +59,6 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
         db.insert_event(event)
 
     return True
-
-
-RIOT_CHAMPION_NAMES = {
-    "wukong": "monkeyking",
-    "nunuwillump": "nunu",
-    "renataglasc": "renata",
-}
-
-
-def riot_champion_key(champion_name: str) -> str:
-    letters_only = "".join(ch for ch in champion_name.lower() if ch.isalnum())
-    return RIOT_CHAMPION_NAMES.get(letters_only, letters_only)
 
 
 def is_the_captured_game(

@@ -69,22 +69,16 @@ def test_gold_diff_at_15_exactly_minus_600_gets_a_rule():
 
 
 def test_xp_at_10_bands():
+    good = single_rule(early_game_check([feature("xp_at_10", 3180)]))
+    assert (good.rule_name, good.severity) == ("Good Early XP", 1)
+    decent = single_rule(early_game_check([feature("xp_at_10", 3179)]))
+    assert (decent.rule_name, decent.severity) == ("Decent Early XP", 2)
     assert (
-        single_rule(early_game_check([feature("xp_at_10", 5000)])).rule_name
-        == "Good Early XP"
-    )
-    assert (
-        single_rule(early_game_check([feature("xp_at_10", 4999)])).rule_name
+        single_rule(early_game_check([feature("xp_at_10", 2400)])).rule_name
         == "Decent Early XP"
     )
-    assert (
-        single_rule(early_game_check([feature("xp_at_10", 4000)])).rule_name
-        == "Decent Early XP"
-    )
-    assert (
-        single_rule(early_game_check([feature("xp_at_10", 3999)])).rule_name
-        == "Poor Early XP"
-    )
+    poor = single_rule(early_game_check([feature("xp_at_10", 2399)]))
+    assert (poor.rule_name, poor.severity) == ("Poor Early XP", 4)
 
 
 def test_one_early_death_gives_one_rule():
@@ -227,6 +221,27 @@ def test_vision_score_per_min_bands():
         single_rule(vision_check([feature("vision_score_per_min", 0.1)])).rule_name
         == "Very Poor Vision Control"
     )
+
+
+def test_deaths_per_10_min_bands():
+    assert (
+        single_rule(combat_stat_check([feature("deaths_per_10_min", 1.49)])).rule_name
+        == "Few Deaths"
+    )
+    assert (
+        single_rule(combat_stat_check([feature("deaths_per_10_min", 1.5)])).rule_name
+        == "Average Deaths"
+    )
+    assert (
+        single_rule(combat_stat_check([feature("deaths_per_10_min", 2.49)])).rule_name
+        == "Average Deaths"
+    )
+    many = single_rule(combat_stat_check([feature("deaths_per_10_min", 2.5)]))
+    assert many.rule_name == "Many Deaths"
+    assert many.severity == 4
+    too_many = single_rule(combat_stat_check([feature("deaths_per_10_min", 3.5)]))
+    assert too_many.rule_name == "Too Many Deaths"
+    assert too_many.severity == 5
 
 
 def test_unknown_features_produce_no_rules():
