@@ -122,22 +122,27 @@ export function recentMatches(limit = 30): Match[] {
 }
 
 export function matchDetail(matchId: string): MatchDetail | null {
-  const row = one<MatchRow>(`SELECT ${MATCH_COLUMNS} FROM matches WHERE match_id = ?`, [
-    matchId,
-  ]);
+  const row = one<MatchRow>(
+    `SELECT ${MATCH_COLUMNS} FROM matches WHERE match_id = ?`,
+    [matchId],
+  );
   if (!row) return null;
   const rules = rows<RuleRow>(
     "SELECT rule_name, severity FROM match_rules WHERE match_id = ? ORDER BY severity DESC, rule_name",
     [matchId],
   );
-  const review = one<ReviewRow>("SELECT * FROM reviews WHERE match_id = ?", [matchId]) ?? null;
-  const drillsSet = rows<DrillRow>(`${DRILL_SELECT} WHERE f.match_id = ? ORDER BY f.id DESC`, [
-    matchId,
-  ]);
-  const drillsGraded = rows<DrillRow>(`${DRILL_SELECT} WHERE f.checked_match_id = ? ORDER BY f.id DESC`, [
-    matchId,
-  ]);
-  const sessionKeys = rows<{ session_key: number }>(
+  const review =
+    one<ReviewRow>("SELECT * FROM reviews WHERE match_id = ?", [matchId]) ??
+    null;
+  const drillsSet = rows<DrillRow>(
+    `${DRILL_SELECT} WHERE f.match_id = ? ORDER BY f.id DESC`,
+    [matchId],
+  );
+  const drillsGraded = rows<DrillRow>(
+    `${DRILL_SELECT} WHERE f.checked_match_id = ? ORDER BY f.id DESC`,
+    [matchId],
+  );
+  const sessionKeys = rows<{ session_key: string }>(
     "SELECT DISTINCT session_key FROM capture_marks",
   ).map((r) => Number(r.session_key));
   const session = findCaptureSession(
@@ -150,7 +155,7 @@ export function matchDetail(matchId: string): MatchDetail | null {
       : rows<CaptureMark>(
           `SELECT bucket, game_time, level, cs, kills, deaths, assists
            FROM capture_marks WHERE session_key = ? ORDER BY bucket`,
-          [session],
+          [String(session)],
         );
   return {
     match: withResult(row),
@@ -169,11 +174,17 @@ export function featuresFor(matchId: string): Features {
      FROM features WHERE match_id = ? GROUP BY feature_name`,
     [matchId],
   );
-  return Object.fromEntries(featureRows.map((row) => [row.feature_name, row.value]));
+  return Object.fromEntries(
+    featureRows.map((row) => [row.feature_name, row.value]),
+  );
 }
 
 export function openDrill(): DrillRow | null {
-  return one<DrillRow>(`${DRILL_SELECT} WHERE f.status = 'open' ORDER BY f.id DESC LIMIT 1`) ?? null;
+  return (
+    one<DrillRow>(
+      `${DRILL_SELECT} WHERE f.status = 'open' ORDER BY f.id DESC LIMIT 1`,
+    ) ?? null
+  );
 }
 
 export function drillHistory(limit = 50): DrillRow[] {
@@ -181,7 +192,10 @@ export function drillHistory(limit = 50): DrillRow[] {
 }
 
 export function latestReview(): ReviewRow | null {
-  return one<ReviewRow>("SELECT * FROM reviews ORDER BY created_at DESC LIMIT 1") ?? null;
+  return (
+    one<ReviewRow>("SELECT * FROM reviews ORDER BY created_at DESC LIMIT 1") ??
+    null
+  );
 }
 
 export function trendSeries(limit = 20): TrendPoint[] {
