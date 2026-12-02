@@ -62,7 +62,7 @@ export function Coach() {
   return (
     <div className="absolute inset-0 flex flex-col">
       <Conversation className="min-h-0 flex-1" aria-busy={busy}>
-        <ConversationContent className="mx-auto w-full max-w-3xl">
+        <ConversationContent className="w-full px-4 sm:px-6 lg:px-8">
           {messages.length === 0 ? (
             <ConversationEmptyState>
               <MessageSquare
@@ -156,7 +156,7 @@ export function Coach() {
           onClick={focusInput}
         />
       </Conversation>
-      <div className="mx-auto w-full max-w-3xl px-4 pb-4">
+      <div className="w-full px-4 pb-4 sm:px-6 lg:px-8">
         <PromptInput onSubmit={(message) => send(message.text)}>
           <PromptInputTextarea
             ref={input}
