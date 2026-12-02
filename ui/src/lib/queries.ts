@@ -1,8 +1,8 @@
+import type { GameRecord, StatFrame } from "@/lib/better-play";
 import { one, rows } from "@/lib/db";
 import {
   type Frame,
   type Kill,
-  type Participant,
   LANING_ENDS_MS,
   habitShare,
   pickContrast,
@@ -176,12 +176,7 @@ export function matchDetail(matchId: string): MatchDetail | null {
   };
 }
 
-export type Timeline = {
-  participants: Participant[];
-  frames: Frame[];
-  me: number;
-  deaths: Kill[];
-};
+export type Timeline = GameRecord & { deaths: Kill[] };
 
 export type DeathReview = {
   match: Match;
@@ -200,9 +195,27 @@ type ParticipantRow = {
   team_position: string;
 };
 
-type PositionRow = {
+type FrameRow = {
   minute: number;
   participant_id: number;
+  x: number;
+  y: number;
+  current_gold: number;
+  level: number;
+  health: number;
+  health_max: number;
+  move_speed: number;
+};
+
+type WardRow = { timestamp: number; participant_id: number; ward_type: string | null };
+
+type PurchaseRow = { timestamp: number; participant_id: number; item_id: number };
+
+type TowerRow = {
+  timestamp: number;
+  team_id: number;
+  lane: string;
+  tower_type: string;
   x: number;
   y: number;
 };
@@ -219,7 +232,7 @@ type KillRow = {
 function timelineStored(): boolean {
   return (
     one(
-      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'timeline_positions'",
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'participant_frames'",
     ) !== undefined
   );
 }
@@ -232,15 +245,25 @@ function timelineFor(matchId: string, puuid: string): Timeline | null {
   );
   const me = participantRows.find((p) => p.puuid === puuid);
   if (me === undefined) return null;
-  const positionRows = rows<PositionRow>(
-    "SELECT minute, participant_id, x, y FROM timeline_positions WHERE match_id = ?",
+  const frameRows = rows<FrameRow>(
+    `SELECT minute, participant_id, x, y, current_gold, level, health, health_max, move_speed
+     FROM participant_frames WHERE match_id = ?`,
     [matchId],
   );
-  if (positionRows.length === 0) return null;
-  const lastMinute = Math.max(...positionRows.map((p) => p.minute));
+  if (frameRows.length === 0) return null;
+  const lastMinute = Math.max(...frameRows.map((p) => p.minute));
   const frames: Frame[] = Array.from({ length: lastMinute + 1 }, () => ({}));
-  for (const p of positionRows)
+  const stats: StatFrame[] = Array.from({ length: lastMinute + 1 }, () => ({}));
+  for (const p of frameRows) {
     frames[p.minute][p.participant_id] = { x: p.x, y: p.y };
+    stats[p.minute][p.participant_id] = {
+      currentGold: p.current_gold,
+      level: p.level,
+      health: p.health,
+      healthMax: p.health_max,
+      moveSpeed: p.move_speed,
+    };
+  }
   const deaths = rows<KillRow>(
     `SELECT timestamp, killer_id, victim_id, assisting_ids, x, y FROM champion_kills
      WHERE match_id = ? AND victim_id = ? ORDER BY timestamp`,
@@ -260,6 +283,33 @@ function timelineFor(matchId: string, puuid: string): Timeline | null {
       teamPosition: p.team_position,
     })),
     frames,
+    stats,
+    wards: rows<WardRow>(
+      "SELECT timestamp, participant_id, ward_type FROM ward_events WHERE match_id = ? ORDER BY timestamp",
+      [matchId],
+    ).map((w) => ({
+      timestamp: w.timestamp,
+      participantId: w.participant_id,
+      wardType: w.ward_type,
+    })),
+    purchases: rows<PurchaseRow>(
+      "SELECT timestamp, participant_id, item_id FROM item_purchases WHERE match_id = ? ORDER BY timestamp",
+      [matchId],
+    ).map((p) => ({
+      timestamp: p.timestamp,
+      participantId: p.participant_id,
+      itemId: p.item_id,
+    })),
+    towersDown: rows<TowerRow>(
+      "SELECT timestamp, team_id, lane, tower_type, x, y FROM towers_destroyed WHERE match_id = ? ORDER BY timestamp",
+      [matchId],
+    ).map((t) => ({
+      timestamp: t.timestamp,
+      teamId: t.team_id,
+      lane: t.lane,
+      towerType: t.tower_type,
+      point: { x: t.x, y: t.y },
+    })),
     me: me.participant_id,
     deaths,
   };
