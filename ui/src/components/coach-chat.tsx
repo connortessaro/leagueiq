@@ -1,6 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { useRef } from "react";
 import {
   Conversation,
   ConversationContent,
@@ -10,25 +11,64 @@ import {
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import {
   PromptInput,
-  PromptInputTextarea,
   PromptInputSubmit,
+  PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
-import { Tool, ToolHeader, ToolContent } from "@/components/ai-elements/tool";
+import { Tool, ToolHeader } from "@/components/ai-elements/tool";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { toolLabel } from "@/lib/coach";
 import { MessageSquare } from "lucide-react";
 
+const STARTER_PROMPTS = [
+  "Review my last game",
+  "How is my drill going?",
+  "What should I work on next?",
+];
+
+type ToolPart = { type: string; state: string; output?: unknown; toolName?: string };
+
 export function Coach() {
-  const { messages, sendMessage, status } = useChat();
+  const { messages, sendMessage, status, error, regenerate, stop } = useChat();
+  const input = useRef<HTMLTextAreaElement>(null);
+  const busy = status === "submitted" || status === "streaming";
+
+  function focusInput() {
+    requestAnimationFrame(() => input.current?.focus());
+  }
+
+  function send(text: string) {
+    if (busy || !text.trim()) return;
+    sendMessage({ text });
+    focusInput();
+  }
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col">
-      <Conversation className="flex-1">
-        <ConversationContent>
+    <div className="flex h-full min-h-0 flex-col">
+      <h1 className="sr-only">Coach</h1>
+      <Conversation className="min-h-0 flex-1" aria-busy={busy}>
+        <ConversationContent className="mx-auto w-full max-w-3xl">
           {messages.length === 0 ? (
-            <ConversationEmptyState
-              icon={<MessageSquare className="size-12" />}
-              title="Coach"
-              description="Ask about your last games, your drill, or what to work on."
-            />
+            <ConversationEmptyState>
+              <MessageSquare className="size-10 text-muted-foreground" aria-hidden="true" />
+              <h2 className="text-lg font-semibold text-balance">Ask your coach</h2>
+              <p className="max-w-prose text-sm text-pretty text-muted-foreground">
+                It reads your stored games, your open drill, and past reviews before it answers.
+              </p>
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
+                {STARTER_PROMPTS.map((prompt) => (
+                  <Button
+                    key={prompt}
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => send(prompt)}
+                  >
+                    {prompt}
+                  </Button>
+                ))}
+              </div>
+            </ConversationEmptyState>
           ) : (
             messages.map((message) => (
               <Message from={message.role} key={message.id}>
@@ -36,36 +76,20 @@ export function Coach() {
                   {message.parts.map((part, i) => {
                     if (part.type === "text") {
                       return (
-                        <MessageResponse key={`${message.id}-${i}`}>
-                          {part.text}
-                        </MessageResponse>
+                        <MessageResponse key={`${message.id}-${i}`}>{part.text}</MessageResponse>
                       );
                     }
                     if (part.type.startsWith("tool-")) {
-                      const toolPart = part as {
-                        state: string;
-                        output?: unknown;
-                        toolName?: string;
-                      };
-                      const matches =
-                        Array.isArray(toolPart.output)
-                          ? toolPart.output.length
-                          : null;
+                      const toolPart = part as ToolPart;
+                      const name = toolPart.toolName ?? part.type.replace("tool-", "");
                       return (
                         <Tool key={`${message.id}-tool-${i}`}>
                           <ToolHeader
                             type={part.type as never}
                             state={toolPart.state as never}
-                            toolName={
-                              toolPart.toolName ??
-                              part.type.replace("tool-", "")
-                            }
+                            toolName={name}
+                            title={toolLabel(name, toolPart.output)}
                           />
-                          <ToolContent>
-                            {matches !== null
-                              ? `read ${matches} matches`
-                              : null}
-                          </ToolContent>
                         </Tool>
                       );
                     }
@@ -75,24 +99,42 @@ export function Coach() {
               </Message>
             ))
           )}
-          <ConversationScrollButton />
+          {error && (
+            <Alert variant="destructive">
+              <AlertTitle>The coach could not answer</AlertTitle>
+              <AlertDescription>{error.message}</AlertDescription>
+              <AlertAction>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    regenerate();
+                    focusInput();
+                  }}
+                >
+                  Try again
+                </Button>
+              </AlertAction>
+            </Alert>
+          )}
         </ConversationContent>
+        <ConversationScrollButton aria-label="Scroll to latest message" onClick={focusInput} />
       </Conversation>
-      <PromptInput
-        onSubmit={(message) => {
-          sendMessage({ text: message.text });
-        }}
-        className="max-w-2xl pb-4"
-      >
-        <PromptInputTextarea
-          placeholder="Ask your coach..."
-          className="pr-12"
-        />
-        <PromptInputSubmit
-          status={status === "streaming" ? "streaming" : "ready"}
-          className="absolute right-2 bottom-1"
-        />
-      </PromptInput>
+      <div className="mx-auto w-full max-w-3xl px-4 pb-4">
+        <PromptInput onSubmit={(message) => send(message.text)}>
+          <PromptInputTextarea
+            ref={input}
+            placeholder="Ask your coach..."
+            aria-label="Message your coach"
+            enterKeyHint="send"
+            className="pr-12"
+            onKeyDown={(event) => {
+              if (busy && event.key === "Enter" && !event.shiftKey) event.preventDefault();
+            }}
+          />
+          <PromptInputSubmit status={status} onStop={stop} className="absolute right-2 bottom-1" />
+        </PromptInput>
+      </div>
     </div>
   );
 }
