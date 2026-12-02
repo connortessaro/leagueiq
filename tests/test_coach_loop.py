@@ -279,11 +279,31 @@ def test_review_prompt_names_the_main_problem(fresh_db, monkeypatch):
     assert PATTERNS["outnumbered"].rule in prompts[0]
 
 
+def assign_lane(match_id, lane):
+    db.replace_timeline(
+        match_id,
+        {
+            "participants": [
+                {
+                    "match_id": match_id,
+                    "participant_id": 1,
+                    "puuid": finished_game()["puuid"],
+                    "team_id": 100,
+                    "champion_name": "Jhin",
+                    "team_position": lane,
+                }
+            ]
+        },
+    )
+
+
 def test_off_role_game_leaves_the_drill_ungraded(fresh_db, monkeypatch):
     for index in range(3):
         db.insert_match(
-            finished_game(match_id=f"NA1_{index}", match_date=1_000 + index, role="CARRY")
+            finished_game(match_id=f"NA1_{index}", match_date=1_000 + index, role="DUO")
         )
+        assign_lane(f"NA1_{index}", "BOTTOM")
+    assign_lane("NA1_9", "TOP")
     open_drill("Poor Early CS", text="farm")
     monkeypatch.setattr(
         coach.review, "ask_model", model_replies(
@@ -292,7 +312,7 @@ def test_off_role_game_leaves_the_drill_ungraded(fresh_db, monkeypatch):
     )
 
     process_finished_match(
-        finished_game(match_id="NA1_9", match_date=9_000, role="SOLO", cs_at_10=30),
+        finished_game(match_id="NA1_9", match_date=9_000, role="CARRY", cs_at_10=30),
         notify=lambda message: None,
     )
 
@@ -303,8 +323,10 @@ def test_off_role_game_leaves_the_drill_ungraded(fresh_db, monkeypatch):
 def test_game_in_the_usual_role_grades_the_drill(fresh_db, monkeypatch):
     for index in range(3):
         db.insert_match(
-            finished_game(match_id=f"NA1_{index}", match_date=1_000 + index, role="CARRY")
+            finished_game(match_id=f"NA1_{index}", match_date=1_000 + index, role="DUO")
         )
+        assign_lane(f"NA1_{index}", "BOTTOM")
+    assign_lane("NA1_9", "BOTTOM")
     open_drill("Poor Early CS", text="farm")
     monkeypatch.setattr(
         coach.review,

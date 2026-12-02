@@ -782,16 +782,30 @@ def get_recent_riot_match_ids_with_feature(
 
 
 @locked
-def get_recent_roles(puuid: str, limit: int) -> list[str]:
+def get_recent_lanes(puuid: str, limit: int) -> list[str]:
     _cur().execute(
         """
-        SELECT role FROM matches
-        WHERE puuid = ? AND role IS NOT NULL
-        ORDER BY match_date DESC LIMIT ?
+        SELECT p.team_position FROM matches m
+        JOIN match_participants p ON p.match_id = m.match_id AND p.puuid = m.puuid
+        WHERE m.puuid = ? AND p.team_position IS NOT NULL AND p.team_position != ''
+        ORDER BY m.match_date DESC LIMIT ?
         """,
         (puuid, limit),
     )
     return [row[0] for row in _cur().fetchall()]
+
+
+@locked
+def get_lane(match_id: str, puuid: str) -> str | None:
+    _cur().execute(
+        """
+        SELECT team_position FROM match_participants
+        WHERE match_id = ? AND puuid = ? AND team_position != ''
+        """,
+        (match_id, puuid),
+    )
+    row = _cur().fetchone()
+    return row[0] if row else None
 
 
 DATA_TABLES = (
