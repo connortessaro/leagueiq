@@ -11,7 +11,6 @@ const pages = [
   { href: "/drills", label: "Drills" },
   { href: "/patterns", label: "Patterns" },
   { href: "/coach", label: "Coach" },
-  { href: "/data", label: "Data" },
 ];
 
 export function Nav() {

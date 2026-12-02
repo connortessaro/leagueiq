@@ -188,3 +188,62 @@ describe("deathReview", () => {
     expect(deathReview("NA1_MISSING")).toBeNull();
   });
 });
+
+describe("coach tools", () => {
+  it("lists your deaths in recent Riot games with the diagnosis, newest game first", async () => {
+    const { myDeaths } = await import("./coach-tools");
+    const deaths = myDeaths(10);
+
+    expect(deaths.columns).toEqual([
+      "game",
+      "match_id",
+      "died_at",
+      "pattern",
+      "region",
+      "killer",
+      "assists",
+      "nearest_teammate_units",
+    ]);
+    expect(deaths.cells.map((row) => [row[1], row[2], row[5], row[6]])).toEqual([
+      ["NA1_NEW", "5:00", "Diana", "2"],
+      ["NA1_NEW", "15:00", "Diana", "0"],
+    ]);
+  });
+
+  it("counts deaths by pattern and by killer so the coach never counts rows", async () => {
+    const { myDeaths } = await import("./coach-tools");
+    const { counts } = myDeaths(10);
+
+    expect(counts.total).toBe(2);
+    expect(counts.byKiller).toEqual({ Diana: 2 });
+    expect(Object.values(counts.byPattern).reduce((a, b) => a + b, 0)).toBe(2);
+  });
+
+  it("only looks at as many recent games as asked", async () => {
+    const { myDeaths } = await import("./coach-tools");
+    expect(myDeaths(0).cells).toEqual([]);
+  });
+
+  it("reads a stored table with filters", async () => {
+    const { readTable } = await import("./coach-tools");
+    const result = readTable({
+      table: "matches",
+      columns: ["match_id", "deaths"],
+      where: [{ column: "deaths", op: ">=", value: 4 }],
+      orderBy: "deaths",
+      descending: true,
+    });
+
+    expect("cells" in result && result.cells).toEqual([
+      ["NA1_NEW", "11"],
+      ["NA1_OLD", "4"],
+    ]);
+  });
+
+  it("explains a bad column instead of running it", async () => {
+    const { readTable } = await import("./coach-tools");
+    const result = readTable({ table: "matches", columns: ["password"] });
+
+    expect(result).toHaveProperty("error");
+  });
+});
