@@ -54,6 +54,16 @@ export const PATTERN_ORDER: PatternId[] = [
   "even",
 ];
 
+export const PATTERN_FEATURES: Record<PatternId, string> = {
+  lane: "lane_deaths",
+  alone: "caught_alone_deaths",
+  outnumbered: "outnumbered_deaths",
+  teamfight: "teamfight_deaths",
+  even: "even_fight_deaths",
+};
+
+export const TEAMMATE_NEAR_SHARE = "teammate_near_share";
+
 export const NEARBY_UNITS = 2000;
 export const LANING_ENDS_MS = 14 * 60_000;
 export const LANE_DEATH_MAX_ENEMIES = 2;

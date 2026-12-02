@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from typing import Callable
 
+from analysis.death_patterns import PATTERN_FEATURES, PATTERN_ORDER, PATTERNS, TEAMMATE_NEAR_SHARE
 from rules.types import RuleType
 
 
@@ -131,6 +132,69 @@ def score_deaths_per_10_min(value: float) -> RuleType:
     return RuleType("Too Many Deaths", "Player died far too often across the game.", 5)
 
 
+def pattern_rule_names(pattern: str) -> tuple[str, str, str]:
+    name = PATTERNS[pattern].name
+    return (f"{name}: no deaths", f"{name}: 1 death", f"{name}: 2+ deaths")
+
+
+def pattern_death_scorer(pattern: str) -> Callable[[float], RuleType]:
+    no_deaths, one_death, many_deaths = pattern_rule_names(pattern)
+    name = PATTERNS[pattern].name
+
+    def score(count: float) -> RuleType:
+        if count >= 2:
+            return RuleType(many_deaths, f"Player died {count:.0f} times this way: {name}.", 4)
+        if count >= 1:
+            return RuleType(one_death, f"Player died once this way: {name}.", 2)
+        return RuleType(no_deaths, f"Player never died this way: {name}.", 1)
+
+    return score
+
+
+def score_teammate_near_share(share: float) -> RuleType:
+    if share >= 0.8:
+        return RuleType(
+            "Stays near your team",
+            "Player had a teammate within reach in most minutes after 14:00.",
+            1,
+        )
+    if share >= 0.65:
+        return RuleType(
+            "Sometimes away from your team",
+            "Player was away from every teammate in some minutes after 14:00.",
+            2,
+        )
+    return RuleType(
+        "Often away from your team",
+        "Player was away from every teammate in many minutes after 14:00.",
+        4,
+    )
+
+
+TIMELINE_FAMILIES = (
+    *(
+        RuleFamily(
+            key=PATTERN_FEATURES[pattern],
+            feature_name=PATTERN_FEATURES[pattern],
+            focus_rules=pattern_rule_names(pattern),
+            score=pattern_death_scorer(pattern),
+            live=None,
+        )
+        for pattern in PATTERN_ORDER
+    ),
+    RuleFamily(
+        key=TEAMMATE_NEAR_SHARE,
+        feature_name=TEAMMATE_NEAR_SHARE,
+        focus_rules=(
+            "Stays near your team",
+            "Sometimes away from your team",
+            "Often away from your team",
+        ),
+        score=score_teammate_near_share,
+        live=None,
+    ),
+)
+
 FAMILIES = (
     RuleFamily(
         key="levels",
@@ -173,6 +237,7 @@ FAMILIES = (
         score=score_deaths_per_10_min,
         live=live_total_deaths,
     ),
+    *TIMELINE_FAMILIES,
 )
 
 FAMILIES_BY_KEY = {family.key: family for family in FAMILIES}

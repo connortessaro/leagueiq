@@ -123,3 +123,43 @@ def test_engine_vision_names_unchanged(value, rule_name):
 def test_engine_death_names_unchanged(deaths, expected):
     features = [feature("early_death", 1) for _ in range(deaths)]
     assert rule_names(early_game_check(features)) == expected
+
+
+@pytest.mark.parametrize(
+    "deaths, rule_name, severity",
+    [
+        (0, "Outnumbered: no deaths", 1),
+        (1, "Outnumbered: 1 death", 2),
+        (2, "Outnumbered: 2+ deaths", 4),
+        (5, "Outnumbered: 2+ deaths", 4),
+    ],
+)
+def test_pattern_death_boundaries(deaths, rule_name, severity):
+    rule = FAMILIES_BY_FEATURE["outnumbered_deaths"].score(deaths)
+    assert (rule.rule_name, rule.severity) == (rule_name, severity)
+
+
+@pytest.mark.parametrize(
+    "share, rule_name, severity",
+    [
+        (0.8, "Stays near your team", 1),
+        (0.79, "Sometimes away from your team", 2),
+        (0.65, "Sometimes away from your team", 2),
+        (0.64, "Often away from your team", 4),
+    ],
+)
+def test_teammate_share_boundaries(share, rule_name, severity):
+    rule = FAMILIES_BY_FEATURE["teammate_near_share"].score(share)
+    assert (rule.rule_name, rule.severity) == (rule_name, severity)
+
+
+def test_timeline_families_have_no_live_check():
+    for feature_name in (
+        "lane_deaths",
+        "caught_alone_deaths",
+        "outnumbered_deaths",
+        "teamfight_deaths",
+        "even_fight_deaths",
+        "teammate_near_share",
+    ):
+        assert FAMILIES_BY_FEATURE[feature_name].live is None

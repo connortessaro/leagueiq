@@ -1,6 +1,10 @@
+import pytest
+
 import storage.db as db
+from analysis.death_patterns import PATTERN_FEATURES
 from features.feature_builder import build_features
 from rules.rules_engine import evaluate_rules
+from tests.timeline_fakes import death_alone, death_outnumbered, store_timeline
 
 
 def match_row(match_id="NA1_1", puuid="p1", **overrides):
@@ -153,3 +157,61 @@ def test_rules_cover_all_match_stats_end_to_end(tmp_path):
     assert "Average Damage Output" in names
     assert "Good Vision Control" in names
     assert names.count("Early Deaths") == 1
+
+
+def test_deaths_in_a_stored_timeline_become_pattern_counts(tmp_path):
+    seed_match(tmp_path)
+    store_timeline(
+        "NA1_1",
+        "p1",
+        [death_alone(5), death_alone(16), death_outnumbered(17), death_outnumbered(18)],
+        last_minute=20,
+        ally_near_minutes={14, 15, 16},
+    )
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert {name: values[name] for name in PATTERN_FEATURES.values()} == {
+        "lane_deaths": 1,
+        "caught_alone_deaths": 0,
+        "outnumbered_deaths": 2,
+        "teamfight_deaths": 0,
+        "even_fight_deaths": 1,
+    }
+    assert values["teammate_near_share"] == pytest.approx(3 / 7)
+
+
+def test_pattern_deaths_are_flagged_end_to_end(tmp_path):
+    seed_match(tmp_path)
+    store_timeline(
+        "NA1_1", "p1", [death_alone(20), death_outnumbered(17), death_outnumbered(18)]
+    )
+    build_features("NA1_1", "p1")
+    rules = {rule.rule_name: rule.severity for rule in evaluate_rules("NA1_1", "p1")}
+    db.close_connection()
+
+    assert rules["Outnumbered: 2+ deaths"] == 4
+    assert rules["Caught alone: 1 death"] == 2
+    assert rules["Lane death: no deaths"] == 1
+    assert rules["Often away from your team"] == 4
+
+
+def test_game_without_a_timeline_has_no_pattern_features(tmp_path):
+    seed_match(tmp_path)
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert set(values).isdisjoint({*PATTERN_FEATURES.values(), "teammate_near_share"})
+
+
+def test_game_that_ended_before_14_minutes_has_no_teammate_share(tmp_path):
+    seed_match(tmp_path)
+    store_timeline("NA1_1", "p1", [death_alone(10)], last_minute=13)
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert values["lane_deaths"] == 1
+    assert "teammate_near_share" not in values
