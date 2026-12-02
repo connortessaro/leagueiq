@@ -212,3 +212,18 @@ def test_live_copy_is_merged_only_after_the_riot_events_are_stored(temp_db, monk
     pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
 
     assert events_seen_at_merge == [1]
+
+
+def test_stored_riot_game_has_its_level_at_10(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.publish(
+        make_riot_match("NA1_NEW", RIOT_PUUID, "Jhin", ended_after_capture_start())
+    )
+
+    pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+    stored = db.get_match("NA1_NEW", RIOT_PUUID)
+
+    assert stored is not None
+    assert stored["level_at_10"] == 8
