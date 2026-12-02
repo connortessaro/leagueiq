@@ -19,7 +19,7 @@ export function DeathReviewLink({
         className,
       )}
     >
-      Review your {deaths} {deaths === 1 ? "death" : "deaths"}
+      {`Review your ${deaths} ${deaths === 1 ? "death" : "deaths"}`}
     </Link>
   );
 }
