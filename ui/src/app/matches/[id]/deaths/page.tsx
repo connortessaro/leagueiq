@@ -135,7 +135,7 @@ export default async function DeathsPage(
         <div className="flex flex-wrap items-center gap-3">
           <ResultBadge result={match.result} />
           <h1 className="text-2xl font-semibold text-balance">
-            Review your {match.deaths} {match.deaths === 1 ? "death" : "deaths"}
+            {`Review your ${match.deaths} ${match.deaths === 1 ? "death" : "deaths"}`}
           </h1>
         </div>
         <p className="mt-1 text-muted-foreground">
@@ -266,7 +266,7 @@ export default async function DeathsPage(
                       A teammate counts when they stood within 2,000 units of
                       you at the minute mark.
                       {habit.best &&
-                        " The other game is the one where you died least often per 10 minutes."}
+                        " The other game is your game of 25 minutes or more where a teammate was near you most often."}
                     </p>
                   </CardContent>
                 </Card>
