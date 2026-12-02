@@ -10,6 +10,9 @@ from ingest.formatters import (
     extract_timeline_checkpoints,
     get_participant_id,
     format_match_events,
+    format_champion_kills,
+    format_participants,
+    format_positions,
     new_matches,
 )
 from ingest.champion_names import riot_champion_key
@@ -49,6 +52,7 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
         formatted_match.update(checkpoints)
 
     db.insert_match(formatted_match)
+    store_timeline(match, timeline)
 
     participant_id = get_participant_id(match, puuid)
     if participant_id is None:
@@ -61,6 +65,26 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
 
     merge_live_duplicates()
     return True
+
+
+def store_timeline(match: dict, timeline: dict) -> dict:
+    positions = format_positions(timeline)
+    kills = format_champion_kills(timeline)
+    db.replace_timeline(
+        match["metadata"]["matchId"], format_participants(match), positions, kills
+    )
+    return {"positions": len(positions), "kills": len(kills)}
+
+
+def backfill_timelines() -> list[dict]:
+    stored = []
+    for row in db.get_riot_matches():
+        match_id = row["match_id"]
+        if db.has_timeline(match_id):
+            continue
+        counts = store_timeline(fetch_match(match_id), fetch_match_timeline(match_id))
+        stored.append({"match_id": match_id, **counts})
+    return stored
 
 
 def is_the_captured_game(
