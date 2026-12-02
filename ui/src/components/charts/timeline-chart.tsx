@@ -176,7 +176,7 @@ export function TimelineChart({ marks }: { marks: TimelineMark[] }) {
           value={shown}
           onChange={(event) => setActive(Number(event.target.value))}
           aria-valuetext={readout(marks[shown])}
-          className="min-h-6 min-w-40 flex-1 accent-chart-1"
+          className="min-h-6 min-w-40 flex-1 accent-chart-1 pointer-coarse:min-h-11"
         />
         <span className="tabular-nums text-muted-foreground">{gameClock(marks[shown].game_time)}</span>
       </div>
@@ -191,7 +191,7 @@ export function TimelineChart({ marks }: { marks: TimelineMark[] }) {
         </span>
       </div>
       <details className="text-sm">
-        <summary className="min-h-6 cursor-pointer py-1 text-muted-foreground">Show as table</summary>
+        <summary className="min-h-6 cursor-pointer py-1 text-muted-foreground pointer-coarse:min-h-11">Show as table</summary>
         <div
           role="region"
           aria-labelledby={tableId}
