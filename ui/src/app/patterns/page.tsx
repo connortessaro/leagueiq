@@ -17,11 +17,11 @@ export default function PatternsPage() {
   }, []);
 
   if (loading) {
-    return <main className="p-8 text-neutral-500">Reading games...</main>;
+    return <div className="p-8 text-neutral-500">Reading games...</div>;
   }
 
   return (
-    <main className="mx-auto max-w-3xl p-8">
+    <div className="mx-auto max-w-3xl p-8">
       <h1 className="text-2xl font-semibold">Patterns</h1>
       <p className="mt-2 text-sm text-neutral-500">
         Rules that fired in at least two of your last ten games, severity 3+.
@@ -43,9 +43,6 @@ export default function PatternsPage() {
           </li>
         ))}
       </ul>
-      <a href="/" className="mt-8 inline-block text-sm underline">
-        back
-      </a>
-    </main>
+    </div>
   );
 }

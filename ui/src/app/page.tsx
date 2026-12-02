@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="mx-auto max-w-3xl p-8">
+    <div className="mx-auto max-w-3xl p-8">
       <h1 className="text-2xl font-semibold">LeagueIQ</h1>
       <p className="mt-2 text-neutral-500">
         Your watcher streams games into the database. Coach and review here.
@@ -36,6 +36,6 @@ export default function Home() {
           </span>
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

@@ -60,7 +60,7 @@ export default function DataPage() {
   const [active, setActive] = useState<string>("matches");
 
   return (
-    <main className="mx-auto max-w-6xl p-8">
+    <div className="mx-auto max-w-6xl p-8">
       <h1 className="text-2xl font-semibold">Stored data</h1>
       <div className="mt-6 flex flex-wrap gap-2">
         {TABLES.map((table) => (
@@ -83,9 +83,6 @@ export default function DataPage() {
       <p className="mt-3 text-xs text-neutral-500">
         newest first, capped at 500 rows
       </p>
-      <a href="/" className="mt-4 inline-block text-sm underline">
-        back
-      </a>
-    </main>
+    </div>
   );
 }
