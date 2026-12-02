@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { type SparkPoint, Sparkline } from "@/components/charts/sparkline";
+import { DeathReviewLink } from "@/components/death-review/death-review-link";
 import { GameLink } from "@/components/game-link";
 import { MatchList } from "@/components/match-list";
 import { Meter, goalWord } from "@/components/meter";
@@ -33,7 +34,9 @@ import {
   trendSeries,
 } from "@/lib/queries";
 
-export const metadata: Metadata = { title: { absolute: "Overview · LeagueIQ" } };
+export const metadata: Metadata = {
+  title: { absolute: "Overview · LeagueIQ" },
+};
 
 const RESULT_TEXT_COLOR = {
   victory: "text-victory",
@@ -267,12 +270,15 @@ export default async function OverviewPage() {
                 {relativeText(endedAt, now)}
               </time>
             </h2>
-            <Link
-              href={`/matches/${last.match_id}`}
-              className="inline-flex min-h-6 items-center text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
-            >
-              Match report
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-4">
+              <DeathReviewLink matchId={last.match_id} deaths={last.deaths} />
+              <Link
+                href={`/matches/${last.match_id}`}
+                className="inline-flex min-h-6 items-center text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+              >
+                Match report
+              </Link>
+            </div>
           </div>
 
           <div className="mt-3 flex flex-col gap-3 @lg/hero:flex-row @lg/hero:items-end @lg/hero:justify-between">

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cn } from "cn";
 import { TimelineChart } from "@/components/charts/timeline-chart";
+import { DeathReviewLink } from "@/components/death-review/death-review-link";
 import { GameLink } from "@/components/game-link";
 import { Meter } from "@/components/meter";
 import {
@@ -171,6 +172,11 @@ export default async function MatchPage(props: PageProps<"/matches/[id]">) {
               {dateText(match.match_date)}
             </time>
           </p>
+          <DeathReviewLink
+            matchId={match.match_id}
+            deaths={match.deaths}
+            className="mt-1"
+          />
         </div>
         <p
           className="stat-number text-4xl"

@@ -1,4 +1,5 @@
 import functools
+import json
 import sqlite3
 import threading
 import time
@@ -17,7 +18,6 @@ def _conn() -> sqlite3.Connection:
 def _cur() -> sqlite3.Cursor:
     assert cursor is not None, "call open_connection() first"
     return cursor
-
 
 
 def locked(func):
@@ -42,7 +42,6 @@ def open_connection(path: str = "match_autopsy.db"):
 @locked
 def close_connection():
     _conn().close()
-
 
 
 @locked
@@ -202,15 +201,99 @@ def init_db():
     """
     )
 
-    _conn().commit()
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS match_participants (
+        match_id TEXT NOT NULL,
+        participant_id INTEGER NOT NULL,
+        puuid TEXT,
+        team_id INTEGER,
+        champion_name TEXT,
+        team_position TEXT,
+        PRIMARY KEY (match_id, participant_id)
+    )
+    """
+    )
 
+    _cur().execute("DROP TABLE IF EXISTS timeline_positions")
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS participant_frames (
+        match_id TEXT NOT NULL,
+        minute INTEGER NOT NULL,
+        participant_id INTEGER NOT NULL,
+        x INTEGER,
+        y INTEGER,
+        current_gold INTEGER,
+        level INTEGER,
+        health INTEGER,
+        health_max INTEGER,
+        move_speed INTEGER,
+        jungle_cs INTEGER,
+        PRIMARY KEY (match_id, minute, participant_id)
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS ward_events (
+        match_id TEXT NOT NULL,
+        timestamp INTEGER NOT NULL,
+        participant_id INTEGER NOT NULL,
+        ward_type TEXT
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS item_purchases (
+        match_id TEXT NOT NULL,
+        timestamp INTEGER NOT NULL,
+        participant_id INTEGER NOT NULL,
+        item_id INTEGER NOT NULL
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS towers_destroyed (
+        match_id TEXT NOT NULL,
+        timestamp INTEGER NOT NULL,
+        team_id INTEGER NOT NULL,
+        lane TEXT NOT NULL,
+        tower_type TEXT NOT NULL,
+        x INTEGER,
+        y INTEGER
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS champion_kills (
+        match_id TEXT NOT NULL,
+        timestamp INTEGER NOT NULL,
+        killer_id INTEGER,
+        victim_id INTEGER NOT NULL,
+        assisting_ids TEXT NOT NULL,
+        x INTEGER,
+        y INTEGER,
+        PRIMARY KEY (match_id, timestamp, victim_id)
+    )
+    """
+    )
+
+    _conn().commit()
 
 
 @locked
 def account_exists(puuid: str) -> bool:
     _cur().execute("SELECT 1 FROM accounts WHERE puuid = ?", (puuid,))
     return _cur().fetchone() is not None
-
 
 
 @locked
@@ -220,7 +303,6 @@ def insert_account(puuid: str, gameName: str, tagLine: str):
         (puuid, gameName, tagLine),
     )
     _conn().commit()
-
 
 
 MATCH_COLUMNS = (
@@ -260,7 +342,6 @@ def insert_match(match: dict):
     _conn().commit()
 
 
-
 @locked
 def insert_event(event: dict):
     _cur().execute(
@@ -275,13 +356,11 @@ def insert_event(event: dict):
     )
 
 
-
 @locked
 def get_existing_match_ids(puuid: str) -> set:
     _cur().execute("SELECT match_id FROM matches WHERE puuid = ?", (puuid,))
     rows = _cur().fetchall()
     return {row[0] for row in rows}
-
 
 
 @locked
@@ -292,7 +371,6 @@ def get_match_ids_by_puuid(puuid: str) -> list[str]:
     )
     rows = _cur().fetchall()
     return [row[0] for row in rows]
-
 
 
 @locked
@@ -310,7 +388,6 @@ def get_match(match_id: str, puuid: str) -> dict | None:
     return match
 
 
-
 @locked
 def get_events(match_id: str, puuid: str) -> list[dict]:
     _cur().execute(
@@ -319,7 +396,6 @@ def get_events(match_id: str, puuid: str) -> list[dict]:
     rows = _cur().fetchall()
     columns = [column[0] for column in _cur().description]
     return [dict(zip(columns, row)) for row in rows]
-
 
 
 @locked
@@ -331,14 +407,12 @@ def get_puuid_by_match_id(
     return row[0] if row else None
 
 
-
 @locked
 def features_exist(match_id: str, puuid: str) -> bool:
     _cur().execute(
         "SELECT 1 FROM features WHERE match_id = ? AND puuid = ?", (match_id, puuid)
     )
     return _cur().fetchone() is not None
-
 
 
 @locked
@@ -352,7 +426,6 @@ def insert_feature(feature: dict):
             feature["feature_value"],
         ),
     )
-
 
 
 @locked
@@ -410,9 +483,7 @@ def get_match_rules(match_id: str, puuid: str) -> list[dict]:
         "SELECT rule_name, severity FROM match_rules WHERE match_id = ? AND puuid = ?",
         (match_id, puuid),
     )
-    return [
-        {"rule_name": row[0], "severity": row[1]} for row in _cur().fetchall()
-    ]
+    return [{"rule_name": row[0], "severity": row[1]} for row in _cur().fetchall()]
 
 
 @locked
@@ -556,7 +627,6 @@ def get_recent_reviews(limit: int = 10) -> list[dict]:
     return [dict(zip(columns, row)) for row in rows]
 
 
-
 @locked
 def get_open_focus_item() -> dict | None:
     _cur().execute(
@@ -569,11 +639,8 @@ def get_open_focus_item() -> dict | None:
     return dict(zip(columns, row))
 
 
-
 @locked
-def update_focus_item_status(
-    focus_item_id: int, status: str, checked_match_id: str
-):
+def update_focus_item_status(focus_item_id: int, status: str, checked_match_id: str):
     _cur().execute(
         "UPDATE focus_items SET status = ?, checked_match_id = ? WHERE id = ?",
         (status, checked_match_id, focus_item_id),
@@ -672,8 +739,16 @@ def get_recent_matches(limit: int = 30) -> list[dict]:
     )
     rows = _cur().fetchall()
     columns = [
-        "match_date", "champion_name", "win", "kills", "deaths", "assists",
-        "game_cs_per_minute", "vision_score", "gold_diff_at_15", "game_duration",
+        "match_date",
+        "champion_name",
+        "win",
+        "kills",
+        "deaths",
+        "assists",
+        "game_cs_per_minute",
+        "vision_score",
+        "gold_diff_at_15",
+        "game_duration",
     ]
     return [dict(zip(columns, row)) for row in rows]
 
@@ -701,13 +776,10 @@ DATA_TABLES = (
 def get_table_rows(table: str, limit: int = 1000) -> list[dict]:
     if table not in DATA_TABLES:
         raise ValueError(f"unknown table: {table}")
-    _cur().execute(
-        f"SELECT * FROM {table} ORDER BY rowid DESC LIMIT ?", (limit,)
-    )
+    _cur().execute(f"SELECT * FROM {table} ORDER BY rowid DESC LIMIT ?", (limit,))
     rows = _cur().fetchall()
     columns = [column[0] for column in _cur().description]
     return [dict(zip(columns, row)) for row in rows]
-
 
 
 @locked
@@ -718,3 +790,68 @@ def get_features(match_id: str, puuid: str) -> list[dict]:
     rows = _cur().fetchall()
     columns = [column[0] for column in _cur().description]
     return [dict(zip(columns, row)) for row in rows]
+
+
+TIMELINE_TABLES = {
+    "participants": ("match_participants", "participant_id"),
+    "frames": ("participant_frames", "minute, participant_id"),
+    "kills": ("champion_kills", "timestamp"),
+    "wards": ("ward_events", "timestamp"),
+    "purchases": ("item_purchases", "timestamp"),
+    "towers_destroyed": ("towers_destroyed", "timestamp"),
+}
+
+
+def insert_rows(table: str, rows: list[dict]) -> None:
+    if not rows:
+        return
+    columns = list(rows[0].keys())
+    placeholders = ", ".join("?" for _ in columns)
+    _cur().executemany(
+        f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})",
+        [tuple(row[column] for column in columns) for row in rows],
+    )
+
+
+@locked
+def replace_timeline(match_id: str, timeline_rows: dict[str, list[dict]]) -> None:
+    try:
+        for name, (table, _) in TIMELINE_TABLES.items():
+            _cur().execute(f"DELETE FROM {table} WHERE match_id = ?", (match_id,))
+            rows = timeline_rows.get(name, [])
+            if name == "kills":
+                rows = [
+                    {**kill, "assisting_ids": json.dumps(kill["assisting_ids"])}
+                    for kill in rows
+                ]
+            insert_rows(table, rows)
+    except Exception:
+        _conn().rollback()
+        raise
+    _conn().commit()
+
+
+@locked
+def has_timeline(match_id: str) -> bool:
+    _cur().execute(
+        "SELECT 1 FROM participant_frames WHERE match_id = ? LIMIT 1", (match_id,)
+    )
+    return _cur().fetchone() is not None
+
+
+@locked
+def get_timeline(match_id: str) -> dict:
+    def table_rows(table: str, order: str) -> list[dict]:
+        _cur().execute(
+            f"SELECT * FROM {table} WHERE match_id = ? ORDER BY {order}", (match_id,)
+        )
+        columns = [column[0] for column in _cur().description]
+        return [dict(zip(columns, row)) for row in _cur().fetchall()]
+
+    timeline = {
+        name: table_rows(table, order)
+        for name, (table, order) in TIMELINE_TABLES.items()
+    }
+    for kill in timeline["kills"]:
+        kill["assisting_ids"] = json.loads(kill["assisting_ids"])
+    return timeline
