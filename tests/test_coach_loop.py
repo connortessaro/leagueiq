@@ -4,7 +4,10 @@ import pytest
 
 import coach.review
 import storage.db as db
+from analysis.death_patterns import PATTERNS
 from coach.loop import process_finished_match
+from features.feature_builder import build_features
+from tests.timeline_fakes import death_alone, death_outnumbered, store_timeline
 
 PUUID = "local:Me#1103"
 
@@ -205,3 +208,115 @@ def test_riot_game_without_dragon_rows_cannot_check_a_dragon_drill(
     )
 
     assert oldest_drill_status() == "unknown"
+
+
+def earlier_riot_game(match_id, match_date, my_deaths, role="BOTTOM"):
+    db.insert_match(finished_game(match_id=match_id, match_date=match_date, role=role))
+    store_timeline(match_id, PUUID, my_deaths)
+    build_features(match_id, PUUID)
+
+
+def test_main_problem_becomes_the_drill_when_it_happened_again(fresh_db, monkeypatch):
+    earlier_riot_game("NA1_1", 1_000, [death_outnumbered(20), death_alone(25)])
+    store_timeline("NA1_2", PUUID, [death_outnumbered(17), death_outnumbered(22)])
+    monkeypatch.setattr(
+        coach.review, "ask_model", model_replies({"review": "You got collapsed on."})
+    )
+
+    result = process_finished_match(
+        finished_game(match_id="NA1_2", match_date=2_000), notify=lambda message: None
+    )
+
+    open_row = db.get_open_focus_item()
+    assert open_row is not None
+    assert (open_row["rule_name"], open_row["text"]) == (
+        "Outnumbered: 2+ deaths",
+        PATTERNS["outnumbered"].rule,
+    )
+    assert db.get_recent_reviews()[0]["focus_rule"] == "Outnumbered: 2+ deaths"
+    assert result is not None
+    assert result["focus"]["rule_name"] == "Outnumbered: 2+ deaths"
+
+
+def test_model_picks_the_drill_when_the_main_problem_did_not_happen(fresh_db, monkeypatch):
+    earlier_riot_game(
+        "NA1_1",
+        1_000,
+        [death_outnumbered(17), death_outnumbered(20), death_outnumbered(25)],
+    )
+    store_timeline("NA1_2", PUUID, [death_alone(20)])
+    monkeypatch.setattr(
+        coach.review,
+        "ask_model",
+        model_replies(
+            {"review": "Farm more.", "focus": {"rule_name": "Poor Early CS", "text": "last-hit"}}
+        ),
+    )
+
+    process_finished_match(
+        finished_game(match_id="NA1_2", match_date=2_000, cs_at_10=30),
+        notify=lambda message: None,
+    )
+
+    assert open_drill_rule_name() == "Poor Early CS"
+
+
+def test_review_prompt_names_the_main_problem(fresh_db, monkeypatch):
+    earlier_riot_game("NA1_1", 1_000, [death_outnumbered(20), death_outnumbered(25)])
+    prompts = []
+
+    def remember_prompt(prompt):
+        prompts.append(prompt)
+        return json.dumps({"review": "Good game."})
+
+    monkeypatch.setattr(coach.review, "ask_model", remember_prompt)
+
+    process_finished_match(
+        finished_game(match_id="NA1_2", match_date=2_000), notify=lambda message: None
+    )
+
+    assert PATTERNS["outnumbered"].name in prompts[0]
+    assert PATTERNS["outnumbered"].rule in prompts[0]
+
+
+def test_off_role_game_leaves_the_drill_ungraded(fresh_db, monkeypatch):
+    for index in range(3):
+        db.insert_match(
+            finished_game(match_id=f"NA1_{index}", match_date=1_000 + index, role="CARRY")
+        )
+    open_drill("Poor Early CS", text="farm")
+    monkeypatch.setattr(
+        coach.review, "ask_model", model_replies(
+            {"review": "Rough game.", "focus": {"rule_name": "Poor Early CS", "text": "farm"}}
+        )
+    )
+
+    process_finished_match(
+        finished_game(match_id="NA1_9", match_date=9_000, role="SOLO", cs_at_10=30),
+        notify=lambda message: None,
+    )
+
+    assert oldest_drill_status() == "unknown"
+    assert open_drill_rule_name() == "Poor Early CS"
+
+
+def test_game_in_the_usual_role_grades_the_drill(fresh_db, monkeypatch):
+    for index in range(3):
+        db.insert_match(
+            finished_game(match_id=f"NA1_{index}", match_date=1_000 + index, role="CARRY")
+        )
+    open_drill("Poor Early CS", text="farm")
+    monkeypatch.setattr(
+        coach.review,
+        "ask_model",
+        model_replies(
+            {"review": "Farm more.", "focus": {"rule_name": "Poor Early CS", "text": "farm"}}
+        ),
+    )
+
+    process_finished_match(
+        finished_game(match_id="NA1_9", match_date=9_000, role="CARRY", cs_at_10=30),
+        notify=lambda message: None,
+    )
+
+    assert oldest_drill_status() == "not_accomplished"

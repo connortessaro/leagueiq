@@ -4,6 +4,7 @@ from coach.focus import (
     UNKNOWN,
     FocusItem,
     evaluate_focus,
+    is_off_role,
     negative_rules,
 )
 from rules.types import RuleType
@@ -100,3 +101,22 @@ def test_drill_name_matches_rules_regardless_of_case():
 
 def test_unknown_when_drill_rule_is_not_an_engine_rule():
     assert evaluate_focus([], focus_for("Tilted"), FEATURES_PRESENT) == UNKNOWN
+
+
+def test_a_game_in_your_usual_role_is_on_role():
+    recent_roles = ["CARRY"] * 15 + ["SOLO"] * 5
+    assert is_off_role("CARRY", recent_roles) is False
+
+
+def test_a_game_outside_your_most_common_role_is_off_role():
+    recent_roles = ["CARRY"] * 15 + ["SOLO"] * 5
+    assert is_off_role("SOLO", recent_roles) is True
+
+
+def test_a_role_tied_for_most_common_is_on_role():
+    assert is_off_role("SOLO", ["CARRY", "SOLO", "CARRY", "SOLO"]) is False
+
+
+def test_a_game_without_a_role_is_not_off_role():
+    assert is_off_role(None, ["CARRY", "CARRY"]) is False
+    assert is_off_role("CARRY", []) is False

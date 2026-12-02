@@ -1,4 +1,5 @@
 
+from collections import Counter
 from dataclasses import dataclass
 
 from rules.registry import group_for_rule
@@ -23,6 +24,13 @@ UNKNOWN = "unknown"
 
 def negative_rules(rules: list[RuleType]) -> list[RuleType]:
     return [rule for rule in rules if rule.severity >= 3]
+
+
+def is_off_role(role: str | None, recent_roles: list[str]) -> bool:
+    if role is None or not recent_roles:
+        return False
+    games_per_role = Counter(recent_roles)
+    return games_per_role[role] < max(games_per_role.values())
 
 
 def evaluate_focus(

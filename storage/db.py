@@ -762,6 +762,38 @@ def get_recent_match_ids(limit: int = 10) -> list[tuple[str, str]]:
     return [(row[0], row[1]) for row in _cur().fetchall()]
 
 
+@locked
+def get_recent_riot_match_ids_with_feature(
+    puuid: str, feature_name: str, limit: int
+) -> list[str]:
+    _cur().execute(
+        """
+        SELECT m.match_id FROM matches m
+        WHERE m.puuid = ? AND substr(m.match_id, 1, 5) != 'LIVE_'
+          AND EXISTS (
+            SELECT 1 FROM features f
+            WHERE f.match_id = m.match_id AND f.puuid = m.puuid AND f.feature_name = ?
+          )
+        ORDER BY m.match_date DESC LIMIT ?
+        """,
+        (puuid, feature_name, limit),
+    )
+    return [row[0] for row in _cur().fetchall()]
+
+
+@locked
+def get_recent_roles(puuid: str, limit: int) -> list[str]:
+    _cur().execute(
+        """
+        SELECT role FROM matches
+        WHERE puuid = ? AND role IS NOT NULL
+        ORDER BY match_date DESC LIMIT ?
+        """,
+        (puuid, limit),
+    )
+    return [row[0] for row in _cur().fetchall()]
+
+
 DATA_TABLES = (
     "accounts",
     "events",
