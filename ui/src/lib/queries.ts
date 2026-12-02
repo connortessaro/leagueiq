@@ -4,7 +4,8 @@ import {
   type Frame,
   type Kill,
   LANING_ENDS_MS,
-  deathView,
+  PATTERN_FEATURES,
+  type PatternId,
   habitShare,
   pickContrast,
 } from "@/lib/deaths";
@@ -390,31 +391,29 @@ export function matchTimeline(
 }
 
 export function recentGameDeaths(limit = VERDICT_GAMES): GameDeaths[] {
-  if (!timelineStored()) return [];
-  const games = rows<{ match_id: string; puuid: string }>(
-    `SELECT m.match_id, m.puuid FROM matches m
+  const games = rows<{ match_id: string }>(
+    `SELECT m.match_id FROM matches m
      WHERE substr(m.match_id, 1, 5) != 'LIVE_'
-       AND EXISTS (SELECT 1 FROM participant_frames f WHERE f.match_id = m.match_id)
+       AND EXISTS (SELECT 1 FROM features f
+                   WHERE f.match_id = m.match_id AND f.puuid = m.puuid
+                     AND f.feature_name = ?)
      ORDER BY m.match_date DESC LIMIT ?`,
-    [limit],
+    [PATTERN_FEATURES.lane, limit],
   );
-  return games.flatMap(({ match_id, puuid }) => {
-    const timeline = timelineFor(match_id, puuid);
-    if (timeline === null) return [];
-    return [
-      {
-        matchId: match_id,
-        patterns: timeline.deaths.map(
-          (death) =>
-            deathView(
-              death,
-              timeline.frames,
-              timeline.participants,
-              timeline.me,
-            ).diagnosis.pattern,
-        ),
+  return games.map(({ match_id }) => {
+    const features = featuresFor(match_id);
+    const count = (pattern: PatternId) =>
+      features[PATTERN_FEATURES[pattern]] ?? 0;
+    return {
+      matchId: match_id,
+      counts: {
+        lane: count("lane"),
+        alone: count("alone"),
+        outnumbered: count("outnumbered"),
+        teamfight: count("teamfight"),
+        even: count("even"),
       },
-    ];
+    };
   });
 }
 
