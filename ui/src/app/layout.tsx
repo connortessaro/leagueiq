@@ -35,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`dark ${archivo.variable} ${geistMono.variable} antialiased`}
     >
-      <body className="grid min-h-dvh grid-rows-[auto_1fr]">
+      <body className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
         <TooltipProvider>
           <a
             href="#main"
