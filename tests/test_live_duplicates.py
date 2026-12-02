@@ -1,6 +1,7 @@
 import storage.db as db
 from ingest.live_duplicates import merge_live_duplicates
-from tests.test_feature_builder import match_row
+from rules.types import RuleType
+from tests.test_feature_builder import event, match_row
 
 RIOT_PUUID = "riot-puuid"
 LOCAL_PUUID = "local:me#1103"
@@ -12,19 +13,18 @@ LIVE_FINISHED_MS = RIOT_START_MS + RIOT_DURATION_SECONDS * 1000 + 30_000
 def open_database(tmp_path):
     db.open_connection(str(tmp_path / "duplicates.db"))
     db.init_db()
+    db.insert_account(RIOT_PUUID, "me", "1103")
+    db.insert_account(LOCAL_PUUID, "Me", "1103")
 
 
 def insert_riot_game(match_id="NA1_9", **overrides):
-    db.insert_match(
-        match_row(
-            match_id,
-            RIOT_PUUID,
-            match_date=RIOT_START_MS,
-            game_duration=RIOT_DURATION_SECONDS,
-            champion_name="Jhin",
-            **overrides,
-        )
-    )
+    fields = {
+        "match_date": RIOT_START_MS,
+        "game_duration": RIOT_DURATION_SECONDS,
+        "champion_name": "Jhin",
+    }
+    fields.update(overrides)
+    db.insert_match(match_row(match_id, RIOT_PUUID, **fields))
 
 
 def insert_live_game(match_id="LIVE_1", **overrides):
@@ -213,3 +213,68 @@ def test_a_live_only_game_is_kept(tmp_path):
 
     assert merged == []
     assert remaining == {"LIVE_1"}
+
+
+def test_riot_row_gets_its_own_features_and_rules_after_the_merge(tmp_path):
+    open_database(tmp_path)
+    insert_riot_game(deaths=11, game_duration=RIOT_DURATION_SECONDS)
+    insert_live_game(deaths=11)
+    db.replace_match_rules("LIVE_1", LOCAL_PUUID, [RuleType("Many Deaths", "m", 4)])
+
+    merge_live_duplicates()
+    rule_names = {row["rule_name"] for row in db.get_match_rules("NA1_9", RIOT_PUUID)}
+    feature_names = {row["feature_name"] for row in db.get_features("NA1_9", RIOT_PUUID)}
+    db.close_connection()
+
+    assert "Many Deaths" in rule_names
+    assert "deaths_per_10_min" in feature_names
+
+
+def test_rebuilt_features_include_the_riot_games_events(tmp_path):
+    open_database(tmp_path)
+    insert_riot_game()
+    insert_live_game()
+    db.insert_event(event("NA1_9", RIOT_PUUID, "DRAGON_PARTICIPATION", 600_000))
+
+    merge_live_duplicates()
+    feature_names = {row["feature_name"] for row in db.get_features("NA1_9", RIOT_PUUID)}
+    db.close_connection()
+
+    assert "dragon_participation" in feature_names
+
+
+def test_another_players_riot_game_is_not_a_duplicate(tmp_path):
+    open_database(tmp_path)
+    db.insert_account("friend-puuid", "friend", "9999")
+    db.insert_match(
+        match_row(
+            "NA1_FRIEND",
+            "friend-puuid",
+            match_date=RIOT_START_MS,
+            game_duration=RIOT_DURATION_SECONDS,
+            champion_name="Jhin",
+        )
+    )
+    insert_riot_game()
+    insert_live_game()
+
+    merged = merge_live_duplicates()
+    remaining = stored_match_ids()
+    db.close_connection()
+
+    assert merged == [("LIVE_1", "NA1_9")]
+    assert remaining == {"NA1_FRIEND", "NA1_9"}
+
+
+def test_rows_with_missing_times_are_skipped_without_error(tmp_path):
+    open_database(tmp_path)
+    insert_riot_game(game_duration=None)
+    insert_live_game("LIVE_NO_DATE", match_date=None)
+    insert_live_game("LIVE_1")
+
+    merged = merge_live_duplicates()
+    remaining = stored_match_ids()
+    db.close_connection()
+
+    assert merged == []
+    assert remaining == {"NA1_9", "LIVE_NO_DATE", "LIVE_1"}

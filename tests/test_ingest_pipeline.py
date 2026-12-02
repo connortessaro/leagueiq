@@ -163,6 +163,8 @@ def test_ingesting_a_riot_game_removes_the_live_copy_of_it(temp_db, monkeypatch)
     fake_riot = install_fake_riot(monkeypatch)
     game_end_ms = ended_after_capture_start()
     fake_riot.publish(make_riot_match("NA1_NEW", RIOT_PUUID, "Jhin", game_end_ms))
+    db.insert_account(RIOT_PUUID, "me", "1103")
+    db.insert_account("local:me#1103", "me", "1103")
     db.insert_match(
         make_match(
             "LIVE_1",
@@ -176,3 +178,37 @@ def test_ingesting_a_riot_game_removes_the_live_copy_of_it(temp_db, monkeypatch)
 
     assert db.get_match("LIVE_1", "local:me#1103") is None
     assert db.get_match("NA1_NEW", RIOT_PUUID) is not None
+    assert db.get_match_rules("NA1_NEW", RIOT_PUUID)
+
+
+def test_live_copy_is_merged_only_after_the_riot_events_are_stored(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.publish(
+        make_riot_match("NA1_NEW", RIOT_PUUID, "Jhin", ended_after_capture_start())
+    )
+    monkeypatch.setattr(
+        pipeline,
+        "format_match_events",
+        lambda timeline, participant_id, puuid: [
+            {
+                "match_id": "NA1_NEW",
+                "puuid": puuid,
+                "timestamp": 600_000,
+                "event_type": "DRAGON_PARTICIPATION",
+                "participant_id": participant_id,
+            }
+        ],
+    )
+    events_seen_at_merge = []
+
+    def record_events_then_merge():
+        events_seen_at_merge.append(len(db.get_events("NA1_NEW", RIOT_PUUID)))
+        return []
+
+    monkeypatch.setattr(pipeline, "merge_live_duplicates", record_events_then_merge)
+
+    pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+
+    assert events_seen_at_merge == [1]

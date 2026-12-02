@@ -1,5 +1,5 @@
 import storage.db as db
-from features.feature_builder import build_features
+from features.feature_builder import build_features, extract_features
 from rules.rules_engine import evaluate_rules
 
 
@@ -97,6 +97,25 @@ def test_eleven_deaths_in_a_long_game_are_flagged_end_to_end(tmp_path):
 
     flagged = {rule.rule_name: rule.severity for rule in rules}
     assert flagged["Many Deaths"] == 4
+
+
+def test_zero_length_game_builds_without_a_deaths_feature(tmp_path):
+    db.open_connection(str(tmp_path / "test.db"))
+    db.init_db()
+    db.insert_match(
+        match_row(
+            "NA1_1",
+            "p1",
+            game_duration=0,
+            gold_earned=None,
+            vision_score=None,
+            total_damage_dealt_to_champions=None,
+        )
+    )
+    names = {feature["feature_name"] for feature in extract_features("NA1_1", "p1")}
+    db.close_connection()
+
+    assert "deaths_per_10_min" not in names
 
 
 def test_build_features_is_idempotent(tmp_path):
