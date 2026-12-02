@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Coach" };
 export default function CoachPage() {
   return (
     <Tabs defaultValue="ask" className="absolute inset-0 flex flex-col gap-0">
-      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 px-4 pt-4">
+      <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6 lg:px-8">
         <h1 className="text-2xl font-semibold text-balance">Coach</h1>
         <TabsList>
           <TabsTrigger value="ask">Ask</TabsTrigger>
@@ -24,7 +24,7 @@ export default function CoachPage() {
         <Coach />
       </TabsContent>
       <TabsContent value="data" className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-4 sm:px-6 lg:px-8">
           <p className="mb-4 max-w-prose text-muted-foreground">
             Every table in the database, read-only, newest first, up to 500
             rows each.
