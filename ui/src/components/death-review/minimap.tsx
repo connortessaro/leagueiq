@@ -6,7 +6,7 @@ export type MapLabel = {
   key: string;
   point: Point;
   text: string;
-  tone: Side | "plain";
+  tone: Side | "plain" | "ward";
 };
 
 const LABEL_TONE: Record<MapLabel["tone"], string> = {
@@ -14,6 +14,7 @@ const LABEL_TONE: Record<MapLabel["tone"], string> = {
   ally: "border-chart-1 text-foreground",
   enemy: "border-chart-3 text-foreground",
   plain: "border-border text-foreground",
+  ward: "border-chart-2 text-foreground font-semibold",
 };
 
 function clamp(value: number, low: number, high: number) {
@@ -139,7 +140,15 @@ export function PathLine({ points }: { points: Point[] }) {
   );
 }
 
-export function AttackArrow({ from, to }: { from: Point; to: Point }) {
+export function AttackArrow({
+  from,
+  to,
+  className = "fill-chart-3 stroke-chart-3",
+}: {
+  from: Point;
+  to: Point;
+  className?: string;
+}) {
   const start = svgPoint(from);
   const end = svgPoint(to);
   const length = Math.hypot(end.cx - start.cx, end.cy - start.cy);
@@ -152,7 +161,7 @@ export function AttackArrow({ from, to }: { from: Point; to: Point }) {
   const baseX = tipX - ux * head;
   const baseY = tipY - uy * head;
   return (
-    <g className="fill-chart-3 stroke-chart-3">
+    <g className={className}>
       <line
         x1={start.cx}
         y1={start.cy}
@@ -181,5 +190,66 @@ export function AllyLine({ from, to }: { from: Point; to: Point }) {
       strokeWidth={0.6}
       strokeDasharray="1.5 1"
     />
+  );
+}
+
+export function TrackLine({ points }: { points: Point[] }) {
+  if (points.length === 0) return null;
+  const line = points
+    .map((point) => {
+      const { cx, cy } = svgPoint(point);
+      return `${cx},${cy}`;
+    })
+    .join(" ");
+  return (
+    <g className="fill-chart-3 stroke-chart-3">
+      {points.length > 1 && (
+        <polyline
+          points={line}
+          fill="none"
+          strokeWidth={0.5}
+          strokeDasharray="1 1"
+          strokeLinejoin="round"
+        />
+      )}
+      {points.map((point, index) => {
+        const { cx, cy } = svgPoint(point);
+        return (
+          <circle
+            key={index}
+            cx={cx}
+            cy={cy}
+            r={0.9}
+            className="stroke-background"
+            strokeWidth={0.3}
+          />
+        );
+      })}
+    </g>
+  );
+}
+
+const WARD_VISION_UNITS = 900;
+
+export function WardMark({ point }: { point: Point }) {
+  const { cx, cy } = svgPoint(point);
+  const edge = svgPoint({ x: point.x + WARD_VISION_UNITS, y: point.y });
+  const r = 1.6;
+  return (
+    <g className="fill-chart-2 stroke-chart-2">
+      <circle
+        cx={cx}
+        cy={cy}
+        r={edge.cx - cx}
+        fillOpacity={0.15}
+        strokeWidth={0.4}
+        strokeDasharray="1 0.8"
+      />
+      <path
+        d={`M ${cx} ${cy - r * 1.4} L ${cx + r} ${cy} L ${cx} ${cy + r * 1.4} L ${cx - r} ${cy} Z`}
+        className="stroke-background"
+        strokeWidth={0.4}
+      />
+    </g>
   );
 }

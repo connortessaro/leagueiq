@@ -14,6 +14,8 @@ import {
 } from "@/components/death-review/minimap";
 import { ResultBadge } from "@/components/status-badges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { betterPlay } from "@/lib/better-play";
+import { stepText } from "@/lib/better-play-text";
 import { gameClock } from "@/lib/chart";
 import { PATTERNS, deathFacts, deathView, patternCounts } from "@/lib/deaths";
 import {
@@ -67,18 +69,27 @@ export default async function DeathsPage(
   if (review === null) notFound();
 
   const { match, timeline, habit } = review;
-  const views =
+  const stepperDeaths: StepperDeath[] =
     timeline === null
       ? []
-      : timeline.deaths.map((death) =>
-          deathView(death, timeline.frames, timeline.participants, timeline.me),
-        );
-  const stepperDeaths: StepperDeath[] = views.map((view) => ({
-    view,
-    facts: deathFacts(view),
-    diedAt: gameClock(view.timestamp / 1000),
-    mapAt: gameClock(view.beforeMinute * 60),
-  }));
+      : timeline.deaths.map((death) => {
+          const view = deathView(
+            death,
+            timeline.frames,
+            timeline.participants,
+            timeline.me,
+          );
+          const play = betterPlay(death, view, timeline);
+          return {
+            view,
+            facts: deathFacts(view),
+            diedAt: gameClock(view.timestamp / 1000),
+            mapAt: gameClock(view.beforeMinute * 60),
+            play,
+            playSteps: play.steps.map(stepText),
+          };
+        });
+  const views = stepperDeaths.map((death) => death.view);
   const counts = patternCounts(views.map((view) => view.diagnosis.pattern));
   const stripLabels: MapLabel[] = views.map((view, index) => ({
     key: `death-${index}`,

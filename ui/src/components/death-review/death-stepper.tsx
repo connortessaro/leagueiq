@@ -10,9 +10,13 @@ import {
   Minimap,
   PathLine,
   PlayerDot,
+  TrackLine,
+  WardMark,
 } from "@/components/death-review/minimap";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { BetterPlay } from "@/lib/better-play";
+import { gameClock } from "@/lib/chart";
 import {
   type DeathView,
   PATTERNS,
@@ -26,9 +30,13 @@ export type StepperDeath = {
   facts: string;
   diedAt: string;
   mapAt: string;
+  play: BetterPlay;
+  playSteps: string[];
 };
 
 type Answer = PatternId | "skipped";
+
+type Tab = "better" | "happened";
 
 const TAP = "pointer-coarse:min-h-11";
 
@@ -53,6 +61,171 @@ function mapSummary(death: StepperDeath, revealed: boolean): string {
   return [...before, ...(revealed ? [death.facts] : [])]
     .filter(Boolean)
     .join(" ");
+}
+
+function stepOf<K extends BetterPlay["steps"][number]["kind"]>(
+  play: BetterPlay,
+  kind: K,
+) {
+  return play.steps.find(
+    (step): step is Extract<BetterPlay["steps"][number], { kind: K }> =>
+      step.kind === kind,
+  );
+}
+
+function shownTrack(points: BetterPlay["tracks"][number]["points"]) {
+  return points.filter((entry) => entry.minute >= 1);
+}
+
+function betterLabels(death: StepperDeath): MapLabel[] {
+  const { view, play } = death;
+  const labels: MapLabel[] = [];
+  const me = view.players.find((p) => p.side === "me");
+  if (me) {
+    labels.push({
+      key: "me",
+      point: me.point,
+      text: `${me.championName} (you)`,
+      tone: "me",
+    });
+  }
+  for (const track of play.tracks) {
+    const points = shownTrack(track.points);
+    points.forEach((entry, index) => {
+      const last = index === points.length - 1;
+      if (!last && !track.isJungler) return;
+      labels.push({
+        key: `track-${track.participantId}-${entry.minute}`,
+        point: entry.point,
+        text: !last
+          ? gameClock(entry.minute * 60)
+          : track.isJungler
+            ? `${track.championName} ${gameClock(entry.minute * 60)}`
+            : track.championName,
+        tone: "enemy",
+      });
+    });
+  }
+  const ward = stepOf(play, "ward");
+  if (ward) {
+    labels.push({
+      key: "ward",
+      point: ward.spot.point,
+      text: "Ward here",
+      tone: "ward",
+    });
+  }
+  const retreat = stepOf(play, "retreat");
+  if (retreat) {
+    labels.push({
+      key: "tower",
+      point: retreat.tower.point,
+      text: "Your tower",
+      tone: "ally",
+    });
+  }
+  labels.push({
+    key: "death",
+    point: view.deathPoint,
+    text: `Died ${death.diedAt}`,
+    tone: "plain",
+  });
+  return labels;
+}
+
+function BetterMap({ death }: { death: StepperDeath }) {
+  const { view, play } = death;
+  const me = view.players.find((p) => p.side === "me");
+  const ward = stepOf(play, "ward");
+  const retreat = stepOf(play, "retreat");
+  return (
+    <Minimap
+      summary={`Map at ${death.mapAt}. ${death.playSteps.join(" ")}`}
+      labels={betterLabels(death)}
+    >
+      <PathLine points={view.path} />
+      {ward && <WardMark point={ward.spot.point} />}
+      {play.tracks.map((track) => {
+        const points = shownTrack(track.points).map((entry) => entry.point);
+        const last = points.at(-1);
+        const involved = view.diagnosis.enemiesInvolved.includes(
+          track.participantId,
+        );
+        return (
+          <g key={track.participantId}>
+            <TrackLine points={points} />
+            {involved && last && (
+              <AttackArrow from={last} to={view.deathPoint} />
+            )}
+          </g>
+        );
+      })}
+      {retreat && me && (
+        <AttackArrow
+          from={me.point}
+          to={retreat.tower.point}
+          className="fill-primary stroke-primary"
+        />
+      )}
+      {me && <PlayerDot point={me.point} side="me" />}
+      <DeathCross point={view.deathPoint} />
+    </Minimap>
+  );
+}
+
+function percent(share: number) {
+  return `${Math.round(share * 100)}%`;
+}
+
+function BetterPanel({ death }: { death: StepperDeath }) {
+  const { play } = death;
+  const killers = play.killers
+    .filter((k) => k.level !== null)
+    .map((k) => `${k.championName} ${k.level}`)
+    .join(", ");
+  return (
+    <div className="flex flex-col gap-3">
+      {play.you && (
+        <div>
+          <h4 className="text-xs text-muted-foreground">At {death.mapAt}</h4>
+          <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-muted-foreground">Gold</dt>
+            <dd className="tabular-nums">
+              {play.you.gold.toLocaleString("en-US")}
+            </dd>
+            <dt className="text-muted-foreground">Health</dt>
+            <dd className="tabular-nums">{percent(play.you.healthShare)}</dd>
+            <dt className="text-muted-foreground">Level</dt>
+            <dd className="tabular-nums">
+              {play.you.level}
+              {killers && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  (killers: {killers})
+                </span>
+              )}
+            </dd>
+            <dt className="text-muted-foreground">Wards, last minute</dt>
+            <dd className="tabular-nums">{play.wardsInLastMinute}</dd>
+            <dt className="text-muted-foreground">Control wards bought</dt>
+            <dd className="tabular-nums">{play.controlWardsBought}</dd>
+          </dl>
+        </div>
+      )}
+      <div className="rounded-lg bg-muted p-3">
+        <h4 className="text-xs text-muted-foreground">What to do instead</h4>
+        <ol className="mt-1 flex max-w-prose list-decimal flex-col gap-2 pl-5 text-base text-pretty">
+          {death.playSteps.map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </ol>
+      </div>
+      <p className="max-w-prose text-xs text-muted-foreground text-pretty">
+        Riot does not record what you could see or where your wards went. Enemy
+        paths join their spots at each minute mark.
+      </p>
+    </div>
+  );
 }
 
 function mapLabels(death: StepperDeath, revealed: boolean): MapLabel[] {
@@ -85,6 +258,7 @@ export function DeathStepper({ deaths }: { deaths: StepperDeath[] }) {
   const [index, setIndex] = useState(0);
   const [guessFirst, setGuessFirst] = useState(true);
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
+  const [tab, setTab] = useState<Tab>("better");
   const focusResult = useRef(false);
   const questionId = useId();
   const toggleId = useId();
@@ -93,6 +267,7 @@ export function DeathStepper({ deaths }: { deaths: StepperDeath[] }) {
   const { view } = death;
   const answer = answers[index];
   const revealed = !guessFirst || answer !== undefined;
+  const showBetter = revealed && tab === "better";
   const atFirst = index === 0;
   const atLast = index === deaths.length - 1;
   const pattern = PATTERNS[view.diagnosis.pattern];
@@ -141,35 +316,41 @@ export function DeathStepper({ deaths }: { deaths: StepperDeath[] }) {
 
       <div className="grid gap-4 @2xl/stepper:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <figure className="flex min-w-0 flex-col gap-2">
-          <Minimap
-            summary={mapSummary(death, revealed)}
-            labels={mapLabels(death, revealed)}
-          >
-            <PathLine points={view.path} />
-            {revealed &&
-              view.attackers.map((attacker) => (
-                <AttackArrow
-                  key={attacker.participantId}
-                  from={attacker.from}
-                  to={view.deathPoint}
+          {showBetter ? (
+            <BetterMap death={death} />
+          ) : (
+            <Minimap
+              summary={mapSummary(death, revealed)}
+              labels={mapLabels(death, revealed)}
+            >
+              <PathLine points={view.path} />
+              {revealed &&
+                view.attackers.map((attacker) => (
+                  <AttackArrow
+                    key={attacker.participantId}
+                    from={attacker.from}
+                    to={view.deathPoint}
+                  />
+                ))}
+              {revealed && view.nearestAlly && (
+                <AllyLine from={view.deathPoint} to={view.nearestAlly.point} />
+              )}
+              {view.players.map((player) => (
+                <PlayerDot
+                  key={player.participantId}
+                  point={player.point}
+                  side={player.side}
                 />
               ))}
-            {revealed && view.nearestAlly && (
-              <AllyLine from={view.deathPoint} to={view.nearestAlly.point} />
-            )}
-            {view.players.map((player) => (
-              <PlayerDot
-                key={player.participantId}
-                point={player.point}
-                side={player.side}
-              />
-            ))}
-            {revealed && <DeathCross point={view.deathPoint} />}
-          </Minimap>
+              {revealed && <DeathCross point={view.deathPoint} />}
+            </Minimap>
+          )}
           <figcaption className="text-sm text-muted-foreground">
-            {revealed
-              ? `Players at ${death.mapAt}, about a minute before. Orange arrows run from the enemies who got the kill. The dashed line runs to your nearest teammate.`
-              : `Players at ${death.mapAt}, about a minute before you died. The parchment line is your path over the 3 minutes before.`}
+            {showBetter
+              ? `You at ${death.mapAt}. Orange dots show where the enemies were at each minute before you died. The green diamond is the ward spot, and its ring is how far a ward sees.`
+              : revealed
+                ? `Players at ${death.mapAt}, about a minute before. Orange arrows run from the enemies who got the kill. The dashed line runs to your nearest teammate.`
+                : `Players at ${death.mapAt}, about a minute before you died. The parchment line is your path over the 3 minutes before.`}
           </figcaption>
         </figure>
 
@@ -202,15 +383,49 @@ export function DeathStepper({ deaths }: { deaths: StepperDeath[] }) {
               >
                 {pattern.name}
               </h3>
-              <p className="max-w-prose text-base text-pretty">{death.facts}</p>
-              <div className="rounded-lg bg-muted p-3">
-                <h4 className="text-xs text-muted-foreground">
+              <div
+                role="group"
+                aria-label="Map view"
+                className="flex flex-wrap gap-2"
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={tab === "better" ? "default" : "outline"}
+                  aria-pressed={tab === "better"}
+                  className={TAP}
+                  onClick={() => setTab("better")}
+                >
                   What to do instead
-                </h4>
-                <p className="mt-1 max-w-prose text-base text-pretty">
-                  {pattern.rule}
-                </p>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={tab === "happened" ? "default" : "outline"}
+                  aria-pressed={tab === "happened"}
+                  className={TAP}
+                  onClick={() => setTab("happened")}
+                >
+                  What happened
+                </Button>
               </div>
+              {tab === "better" ? (
+                <BetterPanel death={death} />
+              ) : (
+                <>
+                  <p className="max-w-prose text-base text-pretty">
+                    {death.facts}
+                  </p>
+                  <div className="rounded-lg bg-muted p-3">
+                    <h4 className="text-xs text-muted-foreground">
+                      The rule to practice
+                    </h4>
+                    <p className="mt-1 max-w-prose text-base text-pretty">
+                      {pattern.rule}
+                    </p>
+                  </div>
+                </>
+              )}
             </section>
           ) : (
             <section
