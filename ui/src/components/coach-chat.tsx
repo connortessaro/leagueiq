@@ -8,25 +8,41 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import {
+  Message,
+  MessageContent,
+  MessageResponse,
+} from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputSubmit,
   PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
 import { Tool, ToolHeader } from "@/components/ai-elements/tool";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { toolLabel } from "@/lib/coach";
+import { StoredTable } from "@/components/data-tables";
+import { isTable, toolLabel } from "@/lib/coach";
 import { MessageSquare } from "lucide-react";
 
 const STARTER_PROMPTS = [
   "Review my last game",
+  "How did I die in my last 5 games?",
   "How is my drill going?",
   "What should I work on next?",
 ];
 
-type ToolPart = { type: string; state: string; output?: unknown; toolName?: string };
+type ToolPart = {
+  type: string;
+  state: string;
+  output?: unknown;
+  toolName?: string;
+};
 
 export function Coach() {
   const { messages, sendMessage, status, error, regenerate, stop } = useChat();
@@ -45,15 +61,20 @@ export function Coach() {
 
   return (
     <div className="absolute inset-0 flex flex-col">
-      <h1 className="sr-only">Coach</h1>
       <Conversation className="min-h-0 flex-1" aria-busy={busy}>
         <ConversationContent className="mx-auto w-full max-w-3xl">
           {messages.length === 0 ? (
             <ConversationEmptyState>
-              <MessageSquare className="size-10 text-muted-foreground" aria-hidden="true" />
-              <h2 className="text-lg font-semibold text-balance">Ask your coach</h2>
+              <MessageSquare
+                className="size-10 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <h2 className="text-lg font-semibold text-balance">
+                Ask your coach
+              </h2>
               <p className="max-w-prose text-sm text-pretty text-muted-foreground">
-                It reads your stored games, your open drill, and past reviews before it answers.
+                It reads your games, your deaths, your open drill and past
+                reviews before it answers, and shows you the rows it used.
               </p>
               <div className="mt-2 flex flex-wrap justify-center gap-2">
                 {STARTER_PROMPTS.map((prompt) => (
@@ -76,12 +97,15 @@ export function Coach() {
                   {message.parts.map((part, i) => {
                     if (part.type === "text") {
                       return (
-                        <MessageResponse key={`${message.id}-${i}`}>{part.text}</MessageResponse>
+                        <MessageResponse key={`${message.id}-${i}`}>
+                          {part.text}
+                        </MessageResponse>
                       );
                     }
                     if (part.type.startsWith("tool-")) {
                       const toolPart = part as ToolPart;
-                      const name = toolPart.toolName ?? part.type.replace("tool-", "");
+                      const name =
+                        toolPart.toolName ?? part.type.replace("tool-", "");
                       return (
                         <Tool key={`${message.id}-tool-${i}`}>
                           <ToolHeader
@@ -90,6 +114,15 @@ export function Coach() {
                             toolName={name}
                             title={toolLabel(name, toolPart.output)}
                           />
+                          {isTable(toolPart.output) && (
+                            <div className="p-2">
+                              <StoredTable
+                                table={toolPart.output.table ?? name}
+                                data={toolPart.output}
+                                caption={toolLabel(name, toolPart.output)}
+                              />
+                            </div>
+                          )}
                         </Tool>
                       );
                     }
@@ -118,7 +151,10 @@ export function Coach() {
             </Alert>
           )}
         </ConversationContent>
-        <ConversationScrollButton aria-label="Scroll to latest message" onClick={focusInput} />
+        <ConversationScrollButton
+          aria-label="Scroll to latest message"
+          onClick={focusInput}
+        />
       </Conversation>
       <div className="mx-auto w-full max-w-3xl px-4 pb-4">
         <PromptInput onSubmit={(message) => send(message.text)}>
@@ -129,10 +165,15 @@ export function Coach() {
             enterKeyHint="send"
             className="pr-12"
             onKeyDown={(event) => {
-              if (busy && event.key === "Enter" && !event.shiftKey) event.preventDefault();
+              if (busy && event.key === "Enter" && !event.shiftKey)
+                event.preventDefault();
             }}
           />
-          <PromptInputSubmit status={status} onStop={stop} className="absolute right-2 bottom-1" />
+          <PromptInputSubmit
+            status={status}
+            onStop={stop}
+            className="absolute right-2 bottom-1"
+          />
         </PromptInput>
       </div>
     </div>

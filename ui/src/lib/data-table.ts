@@ -15,6 +15,12 @@ export const STORED_TABLES = [
   "features",
   "events",
   "accounts",
+  "match_participants",
+  "participant_frames",
+  "champion_kills",
+  "ward_events",
+  "item_purchases",
+  "towers_destroyed",
 ];
 
 const DECIMALS = new Intl.NumberFormat("en-US", {
