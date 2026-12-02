@@ -5,6 +5,7 @@ import {
   type Participant,
   LANING_ENDS_MS,
   habitShare,
+  pickContrast,
 } from "@/lib/deaths";
 import type { Features } from "@/lib/goals";
 import {
@@ -282,20 +283,22 @@ function teamHabit(timeline: Timeline): number | null {
 function bestOtherHabit(
   matchId: string,
   puuid: string,
+  thisGameShare: number | null,
 ): { match: Match; share: number } | null {
   const others = rows<MatchRow>(
     `SELECT ${MATCH_COLUMNS} FROM matches
-     WHERE puuid = ? AND match_id != ? AND substr(match_id, 1, 5) != 'LIVE_'
-       AND game_duration > 0
-     ORDER BY CAST(deaths AS REAL) / game_duration, match_date DESC`,
+     WHERE puuid = ? AND match_id != ? AND substr(match_id, 1, 5) != 'LIVE_'`,
     [puuid, matchId],
   );
-  for (const other of others) {
+  const candidates = others.flatMap((other) => {
     const timeline = timelineFor(other.match_id, puuid);
     const share = timeline === null ? null : teamHabit(timeline);
-    if (share !== null) return { match: withResult(other), share };
-  }
-  return null;
+    return share === null
+      ? []
+      : [{ id: other.match_id, durationSeconds: other.game_duration, share, match: withResult(other) }];
+  });
+  const best = pickContrast(thisGameShare, candidates);
+  return best === null ? null : { match: best.match, share: best.share };
 }
 
 export function deathReview(matchId: string): DeathReview | null {
@@ -310,12 +313,13 @@ export function deathReview(matchId: string): DeathReview | null {
     return { match, timeline: null, habit: { thisGame: null, best: null } };
   }
   const timeline = timelineFor(matchId, puuid);
+  const thisGame = timeline === null ? null : teamHabit(timeline);
   return {
     match,
     timeline,
     habit: {
-      thisGame: timeline === null ? null : teamHabit(timeline),
-      best: timeline === null ? null : bestOtherHabit(matchId, puuid),
+      thisGame,
+      best: timeline === null ? null : bestOtherHabit(matchId, puuid, thisGame),
     },
   };
 }

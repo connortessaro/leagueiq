@@ -113,13 +113,13 @@ describe("deathReview", () => {
     expect(frames[15][ME]).toEqual(LANE);
   });
 
-  it("measures your teammate habit after 14:00 against your best other game", async () => {
+  it("compares your teammate habit after 14:00 with your best long game", async () => {
     const { deathReview } = await import("./queries");
     const review = deathReview("NA1_NEW");
 
     expect(review?.habit.thisGame).toBe(0);
-    expect(review?.habit.best?.match.match_id).toBe("NA1_FEW");
-    expect(review?.habit.best?.share).toBe(1);
+    expect(review?.habit.best?.match.match_id).toBe("NA1_OLD");
+    expect(review?.habit.best?.share).toBeCloseTo(1 / 3, 5);
   });
 
   it("has no timeline for a live-only game", async () => {

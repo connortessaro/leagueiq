@@ -10,6 +10,7 @@ import {
   mapPercent,
   mapRegion,
   patternCounts,
+  pickContrast,
 } from "./deaths";
 
 const ME = 9;
@@ -289,5 +290,25 @@ describe("patternCounts", () => {
       { pattern: "lane", count: 2 },
       { pattern: "teamfight", count: 1 },
     ]);
+  });
+});
+
+describe("pickContrast", () => {
+  const long = (id: string, share: number) => ({ id, durationSeconds: 1800, share });
+
+  it("picks the long game where the habit was best", () => {
+    expect(pickContrast(0.4, [long("a", 0.5), long("b", 0.78)])?.id).toBe("b");
+  });
+
+  it("ignores games too short to say anything after 14:00", () => {
+    expect(pickContrast(0.4, [{ id: "short", durationSeconds: 1008, share: 0.9 }])).toBeNull();
+  });
+
+  it("shows nothing when no game beat this one", () => {
+    expect(pickContrast(0.6, [long("a", 0.5)])).toBeNull();
+  });
+
+  it("shows nothing without this game's share", () => {
+    expect(pickContrast(null, [long("a", 0.9)])).toBeNull();
   });
 });
