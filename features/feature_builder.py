@@ -9,7 +9,7 @@ def extract_features(match_id: str, puuid: str) -> list[dict]:
     features = []
     minutes = game_duration / 60
 
-    if match["gold_earned"] is not None:
+    if match["gold_earned"] is not None and minutes > 0:
         features.append(
             {
                 "feature_name": "gold_per_min",
@@ -18,6 +18,7 @@ def extract_features(match_id: str, puuid: str) -> list[dict]:
                 "puuid": match["puuid"],
             }
         )
+    if match["gold_earned"] is not None:
         features.append(
             {
                 "feature_name": "gold_total",
@@ -53,15 +54,16 @@ def extract_features(match_id: str, puuid: str) -> list[dict]:
             "puuid": match["puuid"],
         }
     )
-    features.append(
-        {
-            "feature_name": "cs_per_min",
-            "feature_value": match["game_cs_per_minute"],
-            "match_id": match["match_id"],
-            "puuid": match["puuid"],
-        }
-    )
-    if match["vision_score"] is not None:
+    if match["game_cs_per_minute"] is not None:
+        features.append(
+            {
+                "feature_name": "cs_per_min",
+                "feature_value": match["game_cs_per_minute"],
+                "match_id": match["match_id"],
+                "puuid": match["puuid"],
+            }
+        )
+    if match["vision_score"] is not None and minutes > 0:
         features.append(
             {
                 "feature_name": "vision_score_per_min",
@@ -70,7 +72,7 @@ def extract_features(match_id: str, puuid: str) -> list[dict]:
                 "puuid": match["puuid"],
             }
         )
-    if match["total_damage_dealt_to_champions"] is not None:
+    if match["total_damage_dealt_to_champions"] is not None and minutes > 0:
         features.append(
             {
                 "feature_name": "damage_per_min",

@@ -375,10 +375,32 @@ def insert_focus_item(item: dict) -> int:
 
 
 @locked
-def delete_features(match_id: str, puuid: str) -> None:
-    _cur().execute(
-        "DELETE FROM features WHERE match_id = ? AND puuid = ?", (match_id, puuid)
-    )
+def replace_features_and_rules(
+    match_id: str, puuid: str, features: list[dict], rules: list
+) -> None:
+    try:
+        _cur().execute(
+            "DELETE FROM features WHERE match_id = ? AND puuid = ?", (match_id, puuid)
+        )
+        for feature in features:
+            _cur().execute(
+                "INSERT INTO features (match_id, puuid, feature_name, feature_value) "
+                "VALUES (?, ?, ?, ?)",
+                (match_id, puuid, feature["feature_name"], feature["feature_value"]),
+            )
+        _cur().execute(
+            "DELETE FROM match_rules WHERE match_id = ? AND puuid = ?",
+            (match_id, puuid),
+        )
+        for rule in rules:
+            _cur().execute(
+                "INSERT OR REPLACE INTO match_rules "
+                "(match_id, puuid, rule_name, severity) VALUES (?, ?, ?, ?)",
+                (match_id, puuid, rule.rule_name, rule.severity),
+            )
+    except Exception:
+        _conn().rollback()
+        raise
     _conn().commit()
 
 

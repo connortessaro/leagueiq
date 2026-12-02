@@ -7,7 +7,10 @@ LEVEL_7_XP = 3180
 
 
 def evaluate_rules(match_id: str, puuid: str) -> list[RuleType]:
-    features = db.get_features(match_id, puuid)
+    return rules_for_features(db.get_features(match_id, puuid))
+
+
+def rules_for_features(features: list[dict]) -> list[RuleType]:
     curr_rules = []
 
     early_game_rules = early_game_check(features)
