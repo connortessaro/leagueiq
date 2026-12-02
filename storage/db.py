@@ -450,6 +450,21 @@ def merge_live_match_into(live_match_id: str, riot_match_id: str) -> None:
 
 
 @locked
+def get_unreviewed_live_matches() -> list[dict]:
+    _cur().execute(
+        "SELECT * FROM matches m "
+        "WHERE substr(m.match_id, 1, 5) = 'LIVE_' "
+        "AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.match_id = m.match_id) "
+        "AND NOT EXISTS "
+        "(SELECT 1 FROM focus_items f WHERE f.checked_match_id = m.match_id) "
+        "AND m.match_date > COALESCE((SELECT MAX(created_at) * 1000 FROM reviews), 0) "
+        "ORDER BY m.match_date"
+    )
+    columns = [column[0] for column in _cur().description]
+    return [dict(zip(columns, row)) for row in _cur().fetchall()]
+
+
+@locked
 def get_all_match_ids() -> list[tuple[str, str]]:
     _cur().execute("SELECT match_id, puuid FROM matches ORDER BY match_date DESC")
     return [(row[0], row[1]) for row in _cur().fetchall()]
