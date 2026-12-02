@@ -11,11 +11,21 @@ export type PhaseSummary = {
   csPerMinute: number;
 };
 
-const PHASES = [
+export type Phase = {
+  name: string;
+  startSeconds: number;
+  endSeconds: number | null;
+};
+
+export const PHASES: Phase[] = [
   { name: "Laning", startSeconds: 0, endSeconds: 14 * 60 },
   { name: "Mid game", startSeconds: 14 * 60, endSeconds: 25 * 60 },
   { name: "Late game", startSeconds: 25 * 60, endSeconds: null },
 ];
+
+export function phaseAt(seconds: number): Phase {
+  return PHASES.findLast((phase) => seconds >= phase.startSeconds) ?? PHASES[0];
+}
 
 function csAt(marks: PhaseMark[], seconds: number): number {
   let cs = 0;

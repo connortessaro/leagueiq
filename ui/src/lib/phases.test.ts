@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { phaseSummaries, worstPhase } from "./phases";
+import { phaseAt, phaseSummaries, worstPhase } from "./phases";
 
 const minute = 60;
 
@@ -47,5 +47,15 @@ describe("worstPhase", () => {
   it("picks none when no one died", () => {
     const clean = longGame.map((mark) => ({ ...mark, deaths: 0 }));
     expect(worstPhase(phaseSummaries(clean))).toBeNull();
+  });
+});
+
+describe("phaseAt", () => {
+  it("names the phase a moment falls in, with 14:00 and 25:00 starting the next one", () => {
+    expect(phaseAt(14 * minute - 1).name).toBe("Laning");
+    expect(phaseAt(14 * minute).name).toBe("Mid game");
+    expect(phaseAt(25 * minute - 1).name).toBe("Mid game");
+    expect(phaseAt(25 * minute).name).toBe("Late game");
+    expect(phaseAt(50 * minute).name).toBe("Late game");
   });
 });
