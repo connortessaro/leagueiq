@@ -33,7 +33,7 @@ import {
   trendSeries,
 } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Overview" };
+export const metadata: Metadata = { title: { absolute: "Overview · LeagueIQ" } };
 
 const RESULT_TEXT_COLOR = {
   victory: "text-victory",
