@@ -44,7 +44,7 @@ export function Coach() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="absolute inset-0 flex flex-col">
       <h1 className="sr-only">Coach</h1>
       <Conversation className="min-h-0 flex-1" aria-busy={busy}>
         <ConversationContent className="mx-auto w-full max-w-3xl">
