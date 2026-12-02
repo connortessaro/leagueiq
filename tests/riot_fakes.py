@@ -53,6 +53,7 @@ def make_riot_timeline(match_id):
                 "jungleMinionsKilled": 0,
                 "totalGold": gold,
                 "xp": 4500,
+                "level": 8,
             }
 
         return {
