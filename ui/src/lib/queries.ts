@@ -1,4 +1,11 @@
 import { one, rows } from "@/lib/db";
+import {
+  type Frame,
+  type Kill,
+  type Participant,
+  LANING_ENDS_MS,
+  habitShare,
+} from "@/lib/deaths";
 import type { Features } from "@/lib/goals";
 import {
   type MatchResult,
@@ -165,6 +172,151 @@ export function matchDetail(matchId: string): MatchDetail | null {
     drillsSet,
     drillsGraded,
     marks,
+  };
+}
+
+export type Timeline = {
+  participants: Participant[];
+  frames: Frame[];
+  me: number;
+  deaths: Kill[];
+};
+
+export type DeathReview = {
+  match: Match;
+  timeline: Timeline | null;
+  habit: {
+    thisGame: number | null;
+    best: { match: Match; share: number } | null;
+  };
+};
+
+type ParticipantRow = {
+  participant_id: number;
+  puuid: string;
+  team_id: number;
+  champion_name: string;
+  team_position: string;
+};
+
+type PositionRow = {
+  minute: number;
+  participant_id: number;
+  x: number;
+  y: number;
+};
+
+type KillRow = {
+  timestamp: number;
+  killer_id: number;
+  victim_id: number;
+  assisting_ids: string;
+  x: number;
+  y: number;
+};
+
+function timelineStored(): boolean {
+  return (
+    one(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'timeline_positions'",
+    ) !== undefined
+  );
+}
+
+function timelineFor(matchId: string, puuid: string): Timeline | null {
+  const participantRows = rows<ParticipantRow>(
+    `SELECT participant_id, puuid, team_id, champion_name, team_position
+     FROM match_participants WHERE match_id = ? ORDER BY participant_id`,
+    [matchId],
+  );
+  const me = participantRows.find((p) => p.puuid === puuid);
+  if (me === undefined) return null;
+  const positionRows = rows<PositionRow>(
+    "SELECT minute, participant_id, x, y FROM timeline_positions WHERE match_id = ?",
+    [matchId],
+  );
+  if (positionRows.length === 0) return null;
+  const lastMinute = Math.max(...positionRows.map((p) => p.minute));
+  const frames: Frame[] = Array.from({ length: lastMinute + 1 }, () => ({}));
+  for (const p of positionRows)
+    frames[p.minute][p.participant_id] = { x: p.x, y: p.y };
+  const deaths = rows<KillRow>(
+    `SELECT timestamp, killer_id, victim_id, assisting_ids, x, y FROM champion_kills
+     WHERE match_id = ? AND victim_id = ? ORDER BY timestamp`,
+    [matchId, me.participant_id],
+  ).map((k) => ({
+    timestamp: k.timestamp,
+    killerId: k.killer_id,
+    victimId: k.victim_id,
+    assistingIds: JSON.parse(k.assisting_ids) as number[],
+    position: { x: k.x, y: k.y },
+  }));
+  return {
+    participants: participantRows.map((p) => ({
+      participantId: p.participant_id,
+      teamId: p.team_id,
+      championName: p.champion_name,
+      teamPosition: p.team_position,
+    })),
+    frames,
+    me: me.participant_id,
+    deaths,
+  };
+}
+
+function teamHabit(timeline: Timeline): number | null {
+  const myTeam = timeline.participants.find(
+    (p) => p.participantId === timeline.me,
+  )?.teamId;
+  const team = timeline.participants
+    .filter((p) => p.teamId === myTeam && p.participantId !== timeline.me)
+    .map((p) => p.participantId);
+  return habitShare(
+    timeline.frames,
+    timeline.me,
+    team,
+    LANING_ENDS_MS / 60_000,
+  );
+}
+
+function bestOtherHabit(
+  matchId: string,
+  puuid: string,
+): { match: Match; share: number } | null {
+  const others = rows<MatchRow>(
+    `SELECT ${MATCH_COLUMNS} FROM matches
+     WHERE puuid = ? AND match_id != ? AND substr(match_id, 1, 5) != 'LIVE_'
+       AND game_duration > 0
+     ORDER BY CAST(deaths AS REAL) / game_duration, match_date DESC`,
+    [puuid, matchId],
+  );
+  for (const other of others) {
+    const timeline = timelineFor(other.match_id, puuid);
+    const share = timeline === null ? null : teamHabit(timeline);
+    if (share !== null) return { match: withResult(other), share };
+  }
+  return null;
+}
+
+export function deathReview(matchId: string): DeathReview | null {
+  const row = one<MatchRow & { puuid: string }>(
+    `SELECT ${MATCH_COLUMNS}, puuid FROM matches WHERE match_id = ?`,
+    [matchId],
+  );
+  if (!row) return null;
+  const { puuid, ...matchRow } = row;
+  const match = withResult(matchRow);
+  if (!timelineStored()) {
+    return { match, timeline: null, habit: { thisGame: null, best: null } };
+  }
+  const timeline = timelineFor(matchId, puuid);
+  return {
+    match,
+    timeline,
+    habit: {
+      thisGame: timeline === null ? null : teamHabit(timeline),
+      best: timeline === null ? null : bestOtherHabit(matchId, puuid),
+    },
   };
 }
 
