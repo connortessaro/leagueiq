@@ -290,6 +290,22 @@ describe("betterPlay rules", () => {
     expect(playFor(death1, game(minutes)).ward).toBeNull();
   });
 
+  it("skips the jungler read when the jungler was not in the kill", () => {
+    const withoutJungler: Kill = { ...death1, killerId: CAITLYN, assistingIds: [KARMA] };
+    const play = playFor(withoutJungler, game(death1Minutes));
+
+    expect(stepOf(play.steps, "jungler")).toBeUndefined();
+    expect(play.tracks.map((t) => t.championName).toSorted()).toEqual(["Caitlyn", "Karma"]);
+  });
+
+  it("suggests no ward against your lane opponent", () => {
+    const laneDeath: Kill = { ...death1, killerId: CAITLYN, assistingIds: [] };
+    const play = playFor(laneDeath, game(death1Minutes));
+
+    expect(play.ward).toBeNull();
+    expect(stepOf(play.steps, "ward")).toBeUndefined();
+  });
+
   it("calls out a level lead in a lane death", () => {
     const laneDeath: Kill = { ...death1, killerId: CAITLYN, assistingIds: [] };
     const minutes = death1Minutes.map((m, index) =>
@@ -362,7 +378,7 @@ describe("betterPlay rules", () => {
       stats: { ...m.stats, [KINDRED]: { ...m.stats[KINDRED], moveSpeed: 100 } },
     }));
     const play = playFor(death1, game(far));
-    expect(play.steps).toEqual([{ kind: "rule", pattern: "alone" }]);
+    expect(play.steps).toEqual([{ kind: "rule", pattern: "outnumbered" }]);
   });
 
   it("gives at most 3 steps", () => {

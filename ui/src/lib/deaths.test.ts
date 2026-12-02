@@ -6,6 +6,7 @@ import {
   type Point,
   deathView,
   diagnoseDeath,
+  positionsAt,
   habitShare,
   mapPercent,
   mapRegion,
@@ -110,7 +111,7 @@ describe("diagnoseDeath", () => {
   });
 
   it("stops calling lane deaths at 14:00", () => {
-    const kill = death(14, BOT_LANE, 1, [5]);
+    const kill = death(14, BOT_LANE, 1);
 
     expect(diagnoseDeath(kill, frameWith({}), participants).pattern).toBe(
       "alone",
@@ -123,6 +124,17 @@ describe("diagnoseDeath", () => {
     expect(diagnoseDeath(kill, frameWith({}), participants).pattern).toBe(
       "alone",
     );
+  });
+
+  it("calls 2 or more enemies on you with no teammate near outnumbered, not caught alone", () => {
+    const frame = frameWith({ 6: westOf(BOT_LANE, 3000) });
+
+    expect(
+      diagnoseDeath(death(22, BOT_LANE, 1, [2]), frame, participants).pattern,
+    ).toBe("outnumbered");
+    expect(
+      diagnoseDeath(death(22, BOT_LANE, 1), frame, participants).pattern,
+    ).toBe("alone");
   });
 
   it("calls a lane gank by 3 enemies with one ally near outnumbered", () => {
@@ -175,6 +187,23 @@ describe("diagnoseDeath", () => {
     expect(
       diagnoseDeath(death(20, BOT_LANE, 3), frameWith({}), participants).region,
     ).toBe("bot lane");
+  });
+});
+
+describe("positionsAt", () => {
+  it("moves each player along a straight line between the two minute marks", () => {
+    const frames: Frame[] = [
+      { 1: { x: 0, y: 0 } },
+      { 1: { x: 600, y: 1200 } },
+    ];
+
+    expect(positionsAt(frames, 15_000)[1]).toEqual({ x: 150, y: 300 });
+  });
+
+  it("keeps the last known spot after the final minute mark", () => {
+    const frames: Frame[] = [{ 1: { x: 0, y: 0 } }, { 1: { x: 600, y: 0 } }];
+
+    expect(positionsAt(frames, 90_000)[1]).toEqual({ x: 600, y: 0 });
   });
 });
 
@@ -257,7 +286,7 @@ describe("deathView", () => {
     expect(view.players).toHaveLength(10);
   });
 
-  it("draws attackers from where they stood in the frame nearest the death", () => {
+  it("draws attackers from where they stood at the moment of the death", () => {
     const view = deathView(
       death(22.6, BOT_LANE, 3, [4]),
       frames,
@@ -265,10 +294,32 @@ describe("deathView", () => {
       ME,
     );
 
-    expect(view.attackers.map((a) => [a.participantId, a.from])).toEqual([
-      [3, { x: 5023, y: 0 }],
-      [4, FAR_AWAY],
-    ]);
+    const from = Object.fromEntries(view.attackers.map((a) => [a.participantId, a.from]));
+    expect(from[3].x).toBeCloseTo(5022.6, 5);
+    expect(from[4]).toEqual(FAR_AWAY);
+  });
+
+  it("shows everyone where they were when you died, with you at the kill spot", () => {
+    const view = deathView(death(22.5, BOT_LANE, 3), frames, participants, ME);
+    const at = Object.fromEntries(view.playersAtDeath.map((p) => [p.participantId, p.point]));
+
+    expect(at[ME]).toEqual(BOT_LANE);
+    expect(at[3].x).toBeCloseTo(5022.5, 5);
+    expect(view.playersAtDeath).toHaveLength(10);
+  });
+
+  it("says how many seconds before the death the guess map is", () => {
+    expect(deathView(death(3 + 19 / 60, BOT_LANE, 3), frames, participants, ME).secondsBefore).toBe(19);
+  });
+
+  it("measures the nearest teammate where they were when you died", () => {
+    const moving: Frame[] = Array.from({ length: 30 }, (_, minuteIndex) =>
+      frameWith({ 6: westOf(BOT_LANE, minuteIndex === 22 ? 4000 : 0) }),
+    );
+    const view = deathView(death(22.75, BOT_LANE, 3), moving, participants, ME);
+
+    expect(view.nearestAlly?.distance).toBeCloseTo(1000, 5);
+    expect(view.diagnosis.pattern).toBe("even");
   });
 
   it("leaves the 0:00 fountain spot out of the path for an early death", () => {
