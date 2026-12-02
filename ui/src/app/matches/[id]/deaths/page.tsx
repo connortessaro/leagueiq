@@ -236,37 +236,37 @@ export default async function DeathsPage(
                 <Card>
                   <CardHeader>
                     <CardTitle>
-                      <h2>Teammate within reach after 14:00</h2>
+                      <h2>Time near a teammate after laning</h2>
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-2">
                     <p className="text-base text-pretty">
+                      This game:{" "}
                       <span className="stat-number text-3xl">
                         {percentText(habit.thisGame)}
                       </span>{" "}
-                      of minutes this game
-                      {habit.best && (
-                        <>
-                          ,{" "}
-                          <span className="stat-number text-3xl">
-                            {percentText(habit.best.share)}
-                          </span>{" "}
-                          in your{" "}
-                          <Link
-                            href={`/matches/${habit.best.match.match_id}`}
-                            className={LINK}
-                          >
-                            {gameName(habit.best.match)}
-                          </Link>
-                        </>
-                      )}
-                      .
+                      of minutes.
                     </p>
+                    {habit.best && (
+                      <p className="text-base text-pretty">
+                        Your{" "}
+                        <Link
+                          href={`/matches/${habit.best.match.match_id}`}
+                          className={LINK}
+                        >
+                          {gameName(habit.best.match)}
+                        </Link>
+                        :{" "}
+                        <span className="stat-number text-3xl">
+                          {percentText(habit.best.share)}
+                        </span>
+                        .
+                      </p>
+                    )}
                     <p className="text-sm text-muted-foreground text-pretty">
-                      A teammate counts when they stood within 2,000 units of
-                      you at the minute mark.
+                      Near means within about one screen.
                       {habit.best &&
-                        " The other game is your game of 25 minutes or more where a teammate was near you most often."}
+                        " That game is your game of 25 minutes or more where you stayed closest to your team."}
                     </p>
                   </CardContent>
                 </Card>
