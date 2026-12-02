@@ -11,8 +11,11 @@ from ingest.formatters import (
     get_participant_id,
     format_match_events,
     format_champion_kills,
+    format_item_purchases,
+    format_participant_frames,
+    format_towers_destroyed,
+    format_ward_events,
     format_participants,
-    format_positions,
     new_matches,
 )
 from ingest.champion_names import riot_champion_key
@@ -68,12 +71,19 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
 
 
 def store_timeline(match: dict, timeline: dict) -> dict:
-    positions = format_positions(timeline)
-    kills = format_champion_kills(timeline)
-    db.replace_timeline(
-        match["metadata"]["matchId"], format_participants(match), positions, kills
-    )
-    return {"positions": len(positions), "kills": len(kills)}
+    timeline_rows = {
+        "participants": format_participants(match),
+        "frames": format_participant_frames(timeline),
+        "kills": format_champion_kills(timeline),
+        "wards": format_ward_events(timeline),
+        "purchases": format_item_purchases(timeline),
+        "towers_destroyed": format_towers_destroyed(timeline),
+    }
+    db.replace_timeline(match["metadata"]["matchId"], timeline_rows)
+    return {
+        "frames": len(timeline_rows["frames"]),
+        "kills": len(timeline_rows["kills"]),
+    }
 
 
 def backfill_timelines() -> list[dict]:

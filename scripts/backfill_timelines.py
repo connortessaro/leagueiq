@@ -13,7 +13,7 @@ def main() -> int:
     db.init_db()
     stored = pipeline.backfill_timelines()
     for row in stored:
-        print(f"{row['match_id']}: {row['positions']} positions, {row['kills']} kills")
+        print(f"{row['match_id']}: {row['frames']} player frames, {row['kills']} kills")
     print(f"Stored timelines for {len(stored)} games.")
     return 0
 

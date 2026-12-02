@@ -54,9 +54,15 @@ def make_riot_timeline(match_id):
                 "minionsKilled": 80,
                 "jungleMinionsKilled": 0,
                 "totalGold": gold,
+                "currentGold": gold // 10,
                 "xp": 4500,
                 "level": 8,
                 "position": position,
+                "championStats": {
+                    "health": 400,
+                    "healthMax": 1000,
+                    "movementSpeed": 345,
+                },
             }
 
         return {
@@ -98,6 +104,32 @@ def make_riot_timeline(match_id):
                             "type": "WARD_PLACED",
                             "timestamp": 850000,
                             "creatorId": 1,
+                            "wardType": "YELLOW_TRINKET",
+                        },
+                        {
+                            "type": "ITEM_PURCHASED",
+                            "timestamp": 855000,
+                            "participantId": 1,
+                            "itemId": 2055,
+                        },
+                        {
+                            "type": "BUILDING_KILL",
+                            "timestamp": 870000,
+                            "buildingType": "TOWER_BUILDING",
+                            "killerId": 2,
+                            "teamId": 100,
+                            "laneType": "BOT_LANE",
+                            "towerType": "OUTER_TURRET",
+                            "position": {"x": 10504, "y": 1029},
+                        },
+                        {
+                            "type": "BUILDING_KILL",
+                            "timestamp": 875000,
+                            "buildingType": "INHIBITOR_BUILDING",
+                            "killerId": 2,
+                            "teamId": 100,
+                            "laneType": "BOT_LANE",
+                            "position": {"x": 3452, "y": 1236},
                         },
                         {
                             "type": "CHAMPION_KILL",

@@ -215,15 +215,59 @@ def init_db():
     """
     )
 
+    _cur().execute("DROP TABLE IF EXISTS timeline_positions")
+
     _cur().execute(
         """
-    CREATE TABLE IF NOT EXISTS timeline_positions (
+    CREATE TABLE IF NOT EXISTS participant_frames (
         match_id TEXT NOT NULL,
         minute INTEGER NOT NULL,
         participant_id INTEGER NOT NULL,
         x INTEGER,
         y INTEGER,
+        current_gold INTEGER,
+        level INTEGER,
+        health INTEGER,
+        health_max INTEGER,
+        move_speed INTEGER,
+        jungle_cs INTEGER,
         PRIMARY KEY (match_id, minute, participant_id)
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS ward_events (
+        match_id TEXT NOT NULL,
+        timestamp INTEGER NOT NULL,
+        participant_id INTEGER NOT NULL,
+        ward_type TEXT
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS item_purchases (
+        match_id TEXT NOT NULL,
+        timestamp INTEGER NOT NULL,
+        participant_id INTEGER NOT NULL,
+        item_id INTEGER NOT NULL
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS towers_destroyed (
+        match_id TEXT NOT NULL,
+        timestamp INTEGER NOT NULL,
+        team_id INTEGER NOT NULL,
+        lane TEXT NOT NULL,
+        tower_type TEXT NOT NULL,
+        x INTEGER,
+        y INTEGER
     )
     """
     )
@@ -748,57 +792,39 @@ def get_features(match_id: str, puuid: str) -> list[dict]:
     return [dict(zip(columns, row)) for row in rows]
 
 
-TIMELINE_TABLES = ("match_participants", "timeline_positions", "champion_kills")
+TIMELINE_TABLES = {
+    "participants": ("match_participants", "participant_id"),
+    "frames": ("participant_frames", "minute, participant_id"),
+    "kills": ("champion_kills", "timestamp"),
+    "wards": ("ward_events", "timestamp"),
+    "purchases": ("item_purchases", "timestamp"),
+    "towers_destroyed": ("towers_destroyed", "timestamp"),
+}
+
+
+def insert_rows(table: str, rows: list[dict]) -> None:
+    if not rows:
+        return
+    columns = list(rows[0].keys())
+    placeholders = ", ".join("?" for _ in columns)
+    _cur().executemany(
+        f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})",
+        [tuple(row[column] for column in columns) for row in rows],
+    )
 
 
 @locked
-def replace_timeline(
-    match_id: str, participants: list[dict], positions: list[dict], kills: list[dict]
-) -> None:
+def replace_timeline(match_id: str, timeline_rows: dict[str, list[dict]]) -> None:
     try:
-        for table in TIMELINE_TABLES:
+        for name, (table, _) in TIMELINE_TABLES.items():
             _cur().execute(f"DELETE FROM {table} WHERE match_id = ?", (match_id,))
-        _cur().executemany(
-            "INSERT INTO match_participants "
-            "(match_id, participant_id, puuid, team_id, champion_name, team_position) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            [
-                (
-                    match_id,
-                    p["participant_id"],
-                    p["puuid"],
-                    p["team_id"],
-                    p["champion_name"],
-                    p["team_position"],
-                )
-                for p in participants
-            ],
-        )
-        _cur().executemany(
-            "INSERT INTO timeline_positions (match_id, minute, participant_id, x, y) "
-            "VALUES (?, ?, ?, ?, ?)",
-            [
-                (match_id, p["minute"], p["participant_id"], p["x"], p["y"])
-                for p in positions
-            ],
-        )
-        _cur().executemany(
-            "INSERT INTO champion_kills "
-            "(match_id, timestamp, killer_id, victim_id, assisting_ids, x, y) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [
-                (
-                    match_id,
-                    k["timestamp"],
-                    k["killer_id"],
-                    k["victim_id"],
-                    json.dumps(k["assisting_ids"]),
-                    k["x"],
-                    k["y"],
-                )
-                for k in kills
-            ],
-        )
+            rows = timeline_rows.get(name, [])
+            if name == "kills":
+                rows = [
+                    {**kill, "assisting_ids": json.dumps(kill["assisting_ids"])}
+                    for kill in rows
+                ]
+            insert_rows(table, rows)
     except Exception:
         _conn().rollback()
         raise
@@ -808,30 +834,24 @@ def replace_timeline(
 @locked
 def has_timeline(match_id: str) -> bool:
     _cur().execute(
-        "SELECT 1 FROM timeline_positions WHERE match_id = ? LIMIT 1", (match_id,)
+        "SELECT 1 FROM participant_frames WHERE match_id = ? LIMIT 1", (match_id,)
     )
     return _cur().fetchone() is not None
 
 
 @locked
 def get_timeline(match_id: str) -> dict:
-    def table_rows(sql: str) -> list[dict]:
-        _cur().execute(sql, (match_id,))
+    def table_rows(table: str, order: str) -> list[dict]:
+        _cur().execute(
+            f"SELECT * FROM {table} WHERE match_id = ? ORDER BY {order}", (match_id,)
+        )
         columns = [column[0] for column in _cur().description]
         return [dict(zip(columns, row)) for row in _cur().fetchall()]
 
-    kills = table_rows(
-        "SELECT * FROM champion_kills WHERE match_id = ? ORDER BY timestamp"
-    )
-    for kill in kills:
-        kill["assisting_ids"] = json.loads(kill["assisting_ids"])
-    return {
-        "participants": table_rows(
-            "SELECT * FROM match_participants WHERE match_id = ? ORDER BY participant_id"
-        ),
-        "positions": table_rows(
-            "SELECT * FROM timeline_positions WHERE match_id = ? "
-            "ORDER BY minute, participant_id"
-        ),
-        "kills": kills,
+    timeline = {
+        name: table_rows(table, order)
+        for name, (table, order) in TIMELINE_TABLES.items()
     }
+    for kill in timeline["kills"]:
+        kill["assisting_ids"] = json.loads(kill["assisting_ids"])
+    return timeline
