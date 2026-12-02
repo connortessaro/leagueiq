@@ -1,4 +1,5 @@
 import { one, rows } from "@/lib/db";
+import type { Features } from "@/lib/goals";
 import {
   type MatchResult,
   deathsPer10,
@@ -12,6 +13,7 @@ export type MatchRow = {
   match_date: number;
   game_duration: number;
   champion_name: string;
+  role: string | null;
   kills: number;
   deaths: number;
   assists: number;
@@ -26,6 +28,8 @@ export type MatchRow = {
   kill_participation: number | null;
   total_damage_dealt_to_champions: number | null;
   gold_earned: number | null;
+  lane_minions_killed: number | null;
+  jungle_minions_killed: number | null;
 };
 
 export type Match = MatchRow & { result: MatchResult };
@@ -50,7 +54,11 @@ export type DrillRow = {
   checked_match_id: string | null;
   created_at: number | null;
   source_champion: string | null;
+  source_win: number | null;
+  source_date: number | null;
   checked_champion: string | null;
+  checked_win: number | null;
+  checked_date: number | null;
 };
 
 export type CaptureMark = {
@@ -66,7 +74,9 @@ export type CaptureMark = {
 export type MatchDetail = {
   match: Match;
   rules: RuleRow[];
+  features: Features;
   review: ReviewRow | null;
+  drillsSet: DrillRow[];
   drillsGraded: DrillRow[];
   marks: CaptureMark[];
 };
@@ -83,14 +93,19 @@ export type TrendPoint = {
   xp_at_10: number | null;
 };
 
-const MATCH_COLUMNS = `match_id, match_date, game_duration, champion_name, kills, deaths,
+const MATCH_COLUMNS = `match_id, match_date, game_duration, champion_name, role, kills, deaths,
   assists, win, vision_score, game_cs_per_minute, gold_diff_at_15, xp_at_10, level_at_10,
-  cs_at_10, gold_at_10, kill_participation, total_damage_dealt_to_champions, gold_earned`;
+  cs_at_10, gold_at_10, kill_participation, total_damage_dealt_to_champions, gold_earned,
+  lane_minions_killed, jungle_minions_killed`;
 
 const DRILL_SELECT = `SELECT f.id, f.match_id, f.rule_name, f.text, f.status,
     f.checked_match_id, f.created_at,
     source.champion_name AS source_champion,
-    checked.champion_name AS checked_champion
+    source.win AS source_win,
+    source.match_date AS source_date,
+    checked.champion_name AS checked_champion,
+    checked.win AS checked_win,
+    checked.match_date AS checked_date
   FROM focus_items f
   LEFT JOIN matches source ON source.match_id = f.match_id
   LEFT JOIN matches checked ON checked.match_id = f.checked_match_id`;
@@ -116,6 +131,9 @@ export function matchDetail(matchId: string): MatchDetail | null {
     [matchId],
   );
   const review = one<ReviewRow>("SELECT * FROM reviews WHERE match_id = ?", [matchId]) ?? null;
+  const drillsSet = rows<DrillRow>(`${DRILL_SELECT} WHERE f.match_id = ? ORDER BY f.id DESC`, [
+    matchId,
+  ]);
   const drillsGraded = rows<DrillRow>(`${DRILL_SELECT} WHERE f.checked_match_id = ? ORDER BY f.id DESC`, [
     matchId,
   ]);
@@ -134,7 +152,24 @@ export function matchDetail(matchId: string): MatchDetail | null {
            FROM capture_marks WHERE session_key = ? ORDER BY bucket`,
           [session],
         );
-  return { match: withResult(row), rules, review, drillsGraded, marks };
+  return {
+    match: withResult(row),
+    rules,
+    features: featuresFor(matchId),
+    review,
+    drillsSet,
+    drillsGraded,
+    marks,
+  };
+}
+
+export function featuresFor(matchId: string): Features {
+  const featureRows = rows<{ feature_name: string; value: number }>(
+    `SELECT feature_name, SUM(feature_value) AS value
+     FROM features WHERE match_id = ? GROUP BY feature_name`,
+    [matchId],
+  );
+  return Object.fromEntries(featureRows.map((row) => [row.feature_name, row.value]));
 }
 
 export function openDrill(): DrillRow | null {

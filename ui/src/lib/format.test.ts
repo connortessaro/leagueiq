@@ -11,6 +11,15 @@ import {
   relativeText,
   ruleSection,
   severityLevel,
+  signedNumber,
+  wholeNumber,
+  percentText,
+  compactNumber,
+  kdaRatio,
+  resultText,
+  severityText,
+  drillStatusText,
+  roleText,
 } from "./format";
 
 describe("matchResult", () => {
@@ -115,12 +124,51 @@ describe("dateText and relativeText", () => {
   const now = Date.UTC(2026, 11, 2, 12, 0, 0);
 
   it("formats a date in a fixed locale and time zone", () => {
-    expect(dateText(Date.UTC(2026, 11, 1, 20, 57, 0), "America/New_York")).toBe("Dec 1, 3:57 PM");
+    expect(dateText(Date.UTC(2026, 11, 1, 20, 57, 0), "America/New_York")).toBe(
+      "Dec 1, 3:57 PM",
+    );
   });
 
   it("says how long ago in words", () => {
     expect(relativeText(now - 9 * 3600_000, now)).toBe("9 hours ago");
     expect(relativeText(now - 2 * 86_400_000, now)).toBe("2 days ago");
     expect(relativeText(now - 30_000, now)).toBe("now");
+  });
+});
+
+describe("number formats", () => {
+  it("signs a number with a plus or a true minus sign", () => {
+    expect(signedNumber(-599)).toBe("−599");
+    expect(signedNumber(1671)).toBe("+1,671");
+    expect(signedNumber(0.4)).toBe("0");
+  });
+
+  it("rounds whole numbers, percents and large totals", () => {
+    expect(wholeNumber(432.37)).toBe("432");
+    expect(wholeNumber(14373)).toBe("14,373");
+    expect(percentText(0.2903)).toBe("29%");
+    expect(compactNumber(16394)).toBe("16.4k");
+    expect(compactNumber(950)).toBe("950");
+  });
+
+  it("divides kills plus assists by deaths, counting zero deaths as one", () => {
+    expect(kdaRatio(5, 11, 4)).toBe("0.82");
+    expect(kdaRatio(8, 0, 3)).toBe("11.00");
+  });
+});
+
+describe("status words", () => {
+  it("has one word for each result, severity level and drill status", () => {
+    expect(resultText("victory")).not.toBe(resultText("defeat"));
+    expect(new Set([1, 3, 4].map(severityText)).size).toBe(3);
+    expect(severityText(5)).toBe(severityText(4));
+    expect(drillStatusText("something else")).toBe(drillStatusText("unknown"));
+  });
+
+  it("names the two roles the watcher stores and nothing for others", () => {
+    expect(roleText("CARRY")).not.toBeNull();
+    expect(roleText("SUPPORT")).not.toBeNull();
+    expect(roleText("NONE")).toBeNull();
+    expect(roleText(null)).toBeNull();
   });
 });

@@ -87,6 +87,12 @@ function createDatabase() {
   rule.run("NA1_NEW", PUUID, "Many Deaths", 4);
   rule.run("NA1_NEW", PUUID, "Good Gold Income", 2);
   rule.run("NA1_NEW", PUUID, "Early Death", 3);
+  const feature = database.prepare(
+    "INSERT INTO features (match_id, puuid, feature_name, feature_value) VALUES (?, ?, ?, ?)",
+  );
+  feature.run("NA1_NEW", PUUID, "damage_per_min", 432.37);
+  feature.run("NA1_NEW", PUUID, "dragon_participation", 1);
+  feature.run("NA1_NEW", PUUID, "dragon_participation", 1);
   const drill = database.prepare(
     `INSERT INTO focus_items (match_id, rule_name, text, status, checked_match_id, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`,
@@ -170,6 +176,28 @@ describe("queries", () => {
     ]);
     expect(detail?.marks.map((m) => m.bucket)).toEqual([0, 1]);
     expect(detail?.review?.review).toBe("11 deaths cut every fight short.");
+  });
+
+  it("adds up repeated features the way the rules engine counts them", async () => {
+    const { matchDetail } = await import("./queries");
+    expect(matchDetail("NA1_NEW")?.features).toEqual({
+      damage_per_min: 432.37,
+      dragon_participation: 2,
+    });
+    expect(matchDetail("NA1_OLD")?.features).toEqual({});
+  });
+
+  it("lists the drill set from a game and the drill graded in it", async () => {
+    const { matchDetail } = await import("./queries");
+    const detail = matchDetail("NA1_NEW");
+    expect(detail?.drillsSet.map((d) => d.rule_name)).toEqual([
+      "Below Average Damage Output",
+    ]);
+    expect(detail?.drillsGraded.map((d) => d.rule_name)).toEqual([
+      "Poor Early XP",
+    ]);
+    expect(detail?.drillsGraded[0].source_win).toBe(1);
+    expect(detail?.drillsGraded[0].checked_win).toBe(0);
   });
 
   it("returns no marks when no capture started near the game", async () => {

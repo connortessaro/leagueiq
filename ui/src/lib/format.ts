@@ -127,7 +127,78 @@ export function dateText(epochMs: number, timeZone?: string): string {
 export function relativeText(epochMs: number, nowMs: number): string {
   const elapsed = epochMs - nowMs;
   for (const [unit, size] of RELATIVE_STEPS) {
-    if (Math.abs(elapsed) >= size) return RELATIVE.format(Math.round(elapsed / size), unit);
+    if (Math.abs(elapsed) >= size)
+      return RELATIVE.format(Math.round(elapsed / size), unit);
   }
   return "now";
+}
+
+export function wholeNumber(value: number): string {
+  return Math.round(value).toLocaleString("en-US");
+}
+
+export function percentText(fraction: number): string {
+  return `${Math.round(fraction * 100)}%`;
+}
+
+export function signedNumber(value: number): string {
+  const rounded = Math.round(value);
+  const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "";
+  return `${sign}${Math.abs(rounded).toLocaleString("en-US")}`;
+}
+
+export function compactNumber(value: number): string {
+  if (Math.abs(value) >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  return Math.round(value).toString();
+}
+
+export function kdaRatio(
+  kills: number,
+  deaths: number,
+  assists: number,
+): string {
+  return ((kills + assists) / Math.max(1, deaths)).toFixed(2);
+}
+
+const RESULT_WORDS: Record<MatchResult, string> = {
+  victory: "Victory",
+  defeat: "Defeat",
+  unknown: "Unknown",
+};
+
+export function resultText(result: MatchResult): string {
+  return RESULT_WORDS[result];
+}
+
+const SEVERITY_WORDS: Record<SeverityLevel, string> = {
+  good: "Good",
+  watch: "Watch",
+  problem: "Problem",
+};
+
+export function severityText(severity: number): string {
+  return SEVERITY_WORDS[severityLevel(severity)];
+}
+
+const DRILL_STATUS_WORDS: Record<DrillStatus, string> = {
+  open: "Open",
+  accomplished: "Accomplished",
+  not_accomplished: "Not accomplished",
+  unknown: "Unknown",
+};
+
+export function drillStatusText(status: string): string {
+  return DRILL_STATUS_WORDS[drillStatus(status)];
+}
+
+const ROLE_WORDS: Record<string, string> = {
+  CARRY: "Bot carry",
+  SUPPORT: "Support",
+  SOLO: "Solo lane",
+  DUO: "Duo lane",
+};
+
+export function roleText(role: string | null): string | null {
+  if (role === null) return null;
+  return ROLE_WORDS[role] ?? null;
 }
