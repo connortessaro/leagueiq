@@ -1,15 +1,12 @@
 import storage.db as db
 from features.feature_builder import extract_features
-from rules.rules_engine import evaluate_rules
+from rules.rules_engine import rules_for_features
 
 
 def rebuild_match(match_id: str, puuid: str) -> tuple[int, int]:
     features = extract_features(match_id, puuid)
-    db.delete_features(match_id, puuid)
-    for feature in features:
-        db.insert_feature(feature)
-    rules = evaluate_rules(match_id, puuid)
-    db.replace_match_rules(match_id, puuid, rules)
+    rules = rules_for_features(features)
+    db.replace_features_and_rules(match_id, puuid, features, rules)
     return len(features), len(rules)
 
 
