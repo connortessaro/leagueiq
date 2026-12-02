@@ -90,6 +90,7 @@ def extract_timeline_checkpoints(timeline: dict, match: dict, puuid: str) -> dic
     cs_at_10 = ten_min_frame["minionsKilled"] + ten_min_frame["jungleMinionsKilled"]
     gold_at_10 = ten_min_frame["totalGold"]
     xp_at_10 = ten_min_frame["xp"]
+    level_at_10 = ten_min_frame.get("level")
     gold_at_15 = fifteen_min_frame["totalGold"]
     oppo_gold_at_15 = opp_fifteen_min_frame["totalGold"]
 
@@ -99,6 +100,7 @@ def extract_timeline_checkpoints(timeline: dict, match: dict, puuid: str) -> dic
         "cs_at_10": cs_at_10,
         "gold_at_10": gold_at_10,
         "xp_at_10": xp_at_10,
+        "level_at_10": level_at_10,
         "gold_diff_at_15": gold_diff_at_15,
     }
     return checkpoints
