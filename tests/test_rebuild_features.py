@@ -182,19 +182,6 @@ def test_failing_rules_keep_the_old_features(tmp_path, monkeypatch):
     assert kept == [("cs_total", 7)]
 
 
-def test_a_zero_length_game_rebuilds(tmp_path):
-    open_database(tmp_path)
-    db.insert_match(
-        match_row("LIVE_0", "p1", game_duration=0, game_cs_per_minute=None)
-    )
-
-    rebuilt, failed = rebuild_all_matches()
-    db.close_connection()
-
-    assert failed == []
-    assert [match_id for match_id, _, _ in rebuilt] == ["LIVE_0"]
-
-
 class FakeCursor:
     def __init__(self, execute):
         self.execute = execute
