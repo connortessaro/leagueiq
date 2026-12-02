@@ -44,16 +44,22 @@ function midpoint(a: { x: number; y: number }, b: { x: number; y: number }) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
+function shownPlayers(death: StepperDeath, revealed: boolean) {
+  return revealed ? death.view.playersAtDeath : death.view.players;
+}
+
 function mapSummary(death: StepperDeath, revealed: boolean): string {
-  const { view } = death;
+  const players = shownPlayers(death, revealed);
   const placeOf = (side: string) =>
-    view.players
+    players
       .filter((p) => p.side === side)
       .map((p) => `${p.championName} in the ${mapRegion(p.point)}`)
       .join(", ");
-  const me = view.players.find((p) => p.side === "me");
+  const me = players.find((p) => p.side === "me");
   const before = [
-    `Map at ${death.mapAt}.`,
+    revealed
+      ? `Map at about ${death.diedAt}, when you died.`
+      : `Map at ${death.mapAt}.`,
     me ? `You are in the ${mapRegion(me.point)}.` : "",
     `Teammates: ${placeOf("ally") || "none recorded"}.`,
     `Enemies: ${placeOf("enemy") || "none recorded"}.`,
@@ -230,18 +236,20 @@ function BetterPanel({ death }: { death: StepperDeath }) {
 
 function mapLabels(death: StepperDeath, revealed: boolean): MapLabel[] {
   const { view } = death;
-  const labels: MapLabel[] = view.players.map((p) => ({
-    key: `player-${p.participantId}`,
-    point: p.point,
-    text: p.side === "me" ? `${p.championName} (you)` : p.championName,
-    tone: p.side,
-  }));
+  const labels: MapLabel[] = shownPlayers(death, revealed)
+    .filter((p) => !revealed || p.side !== "me")
+    .map((p) => ({
+      key: `player-${p.participantId}`,
+      point: p.point,
+      text: p.side === "me" ? `${p.championName} (you)` : p.championName,
+      tone: p.side,
+    }));
   if (!revealed) return labels;
   labels.push({
     key: "death",
     point: view.deathPoint,
-    text: `Died ${death.diedAt}`,
-    tone: "plain",
+    text: `You died ${death.diedAt}`,
+    tone: "me",
   });
   if (view.nearestAlly) {
     labels.push({
@@ -323,7 +331,9 @@ export function DeathStepper({ deaths }: { deaths: StepperDeath[] }) {
               summary={mapSummary(death, revealed)}
               labels={mapLabels(death, revealed)}
             >
-              <PathLine points={view.path} />
+              <PathLine
+                points={revealed ? [...view.path, view.deathPoint] : view.path}
+              />
               {revealed &&
                 view.attackers.map((attacker) => (
                   <AttackArrow
@@ -335,13 +345,15 @@ export function DeathStepper({ deaths }: { deaths: StepperDeath[] }) {
               {revealed && view.nearestAlly && (
                 <AllyLine from={view.deathPoint} to={view.nearestAlly.point} />
               )}
-              {view.players.map((player) => (
-                <PlayerDot
-                  key={player.participantId}
-                  point={player.point}
-                  side={player.side}
-                />
-              ))}
+              {shownPlayers(death, revealed)
+                .filter((player) => !revealed || player.side !== "me")
+                .map((player) => (
+                  <PlayerDot
+                    key={player.participantId}
+                    point={player.point}
+                    side={player.side}
+                  />
+                ))}
               {revealed && <DeathCross point={view.deathPoint} />}
             </Minimap>
           )}
@@ -349,8 +361,8 @@ export function DeathStepper({ deaths }: { deaths: StepperDeath[] }) {
             {showBetter
               ? `You at ${death.mapAt}. Orange dots show where the enemies were at each minute before you died. The green diamond is the ward spot, and its ring is how far a ward sees.`
               : revealed
-                ? `Players at ${death.mapAt}, about a minute before. Orange arrows run from the enemies who got the kill. The dashed line runs to your nearest teammate.`
-                : `Players at ${death.mapAt}, about a minute before you died. The parchment line is your path over the 3 minutes before.`}
+                ? `Players at about ${death.diedAt}, when you died. Riot records positions once a minute, so spots between minute marks are estimated. Orange arrows run from the enemies who got the kill. The dashed line runs to your nearest teammate.`
+                : `Players at ${death.mapAt}, ${view.secondsBefore} ${view.secondsBefore === 1 ? "second" : "seconds"} before you died. The parchment line is your path over the 3 minutes before.`}
           </figcaption>
         </figure>
 

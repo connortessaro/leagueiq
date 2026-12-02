@@ -142,8 +142,8 @@ function pickPattern(
     enemies <= LANE_DEATH_MAX_ENEMIES
   )
     return "lane";
-  if (allies === 0 && enemies >= 1) return "alone";
   if (enemies > allies + 1) return "outnumbered";
+  if (allies === 0 && enemies >= 1) return "alone";
   if (allies >= TEAMFIGHT_MIN_ALLIES && enemies >= TEAMFIGHT_MIN_ENEMIES)
     return "teamfight";
   return "even";
@@ -228,13 +228,31 @@ export type Attacker = {
 export type DeathView = {
   timestamp: number;
   beforeMinute: number;
+  secondsBefore: number;
   diagnosis: Diagnosis;
   deathPoint: Point;
   path: Point[];
   players: MapPlayer[];
+  playersAtDeath: MapPlayer[];
   attackers: Attacker[];
   nearestAlly: (MapPlayer & { distance: number }) | null;
 };
+
+export function positionsAt(frames: Frame[], timestamp: number): Frame {
+  const minute = Math.floor(timestamp / MINUTE_MS);
+  const start = frameAt(frames, minute);
+  const end = frames[minute + 1];
+  if (end === undefined) return start;
+  const share = (timestamp - minute * MINUTE_MS) / MINUTE_MS;
+  const moment: Frame = {};
+  for (const [id, from] of Object.entries(start)) {
+    const to = end[Number(id)];
+    moment[Number(id)] = to
+      ? { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share }
+      : from;
+  }
+  return moment;
+}
 
 function frameAt(frames: Frame[], minute: number): Frame {
   return frames[Math.max(0, Math.min(minute, frames.length - 1))] ?? {};
@@ -254,10 +272,10 @@ export function deathView(
   me: number,
 ): DeathView {
   const beforeMinute = Math.floor(death.timestamp / MINUTE_MS);
-  const nearestFrame = frameAt(frames, Math.round(death.timestamp / MINUTE_MS));
+  const moment = positionsAt(frames, death.timestamp);
   const before = frameAt(frames, beforeMinute);
   const myTeam = teamOf(participants, me);
-  const diagnosis = diagnoseDeath(death, nearestFrame, participants);
+  const diagnosis = diagnoseDeath(death, moment, participants);
   const sideOf = (p: Participant): Side =>
     p.participantId === me ? "me" : p.teamId === myTeam ? "ally" : "enemy";
 
@@ -280,29 +298,40 @@ export function deathView(
       point: before[p.participantId],
     }));
 
+  const playersAtDeath = participants
+    .filter((p) => p.participantId === me || moment[p.participantId])
+    .map((p) => ({
+      participantId: p.participantId,
+      championName: p.championName,
+      side: sideOf(p),
+      point: p.participantId === me ? death.position : moment[p.participantId],
+    }));
+
   const attackers = diagnosis.enemiesInvolved
-    .filter((id) => nearestFrame[id])
+    .filter((id) => moment[id])
     .map((id) => ({
       participantId: id,
       championName: championOf(participants, id),
-      from: nearestFrame[id],
+      from: moment[id],
     }));
 
   const ally = diagnosis.nearestAlly;
   return {
     timestamp: death.timestamp,
     beforeMinute,
+    secondsBefore: Math.round((death.timestamp - beforeMinute * MINUTE_MS) / 1000),
     diagnosis,
     deathPoint: death.position,
     path,
     players,
+    playersAtDeath,
     attackers,
     nearestAlly: ally
       ? {
           participantId: ally.participantId,
           championName: championOf(participants, ally.participantId),
           side: "ally",
-          point: nearestFrame[ally.participantId],
+          point: moment[ally.participantId],
           distance: ally.distance,
         }
       : null,

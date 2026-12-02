@@ -137,6 +137,17 @@ function participantOf(game: GameRecord, participantId: number) {
   return game.participants.find((p) => p.participantId === participantId);
 }
 
+const SHARED_LANES: Record<string, string[]> = {
+  BOTTOM: ["BOTTOM", "UTILITY"],
+  UTILITY: ["BOTTOM", "UTILITY"],
+};
+
+function isLaneOpponent(me: Participant, enemy: Participant): boolean {
+  if (enemy.teamPosition === "" || enemy.teamPosition === "JUNGLE") return false;
+  const lanes = SHARED_LANES[me.teamPosition] ?? [me.teamPosition];
+  return lanes.includes(enemy.teamPosition);
+}
+
 function chooseWard(
   myPoint: Point,
   killerFrom: Point,
@@ -202,10 +213,13 @@ export function betterPlay(
   const me = participantOf(game, game.me);
   const myPoint = frame[game.me];
   const myStats = stats[game.me];
-  const enemyJungler = game.participants.find(
-    (p) => p.teamId !== me?.teamId && p.teamPosition === "JUNGLE",
-  );
   const enemiesInvolved = view.diagnosis.enemiesInvolved;
+  const enemyJungler = game.participants.find(
+    (p) =>
+      p.teamId !== me?.teamId &&
+      p.teamPosition === "JUNGLE" &&
+      enemiesInvolved.includes(p.participantId),
+  );
   const killerId = enemiesInvolved.includes(death.killerId)
     ? death.killerId
     : enemiesInvolved[0];
@@ -249,8 +263,12 @@ export function betterPlay(
   const killerFrom = killerId === undefined ? undefined : frame[killerId];
   const killerSpeed =
     killerId === undefined ? undefined : stats[killerId]?.moveSpeed;
+  const killer =
+    killerId === undefined ? undefined : participantOf(game, killerId);
+  const killedByLaneOpponent =
+    me !== undefined && killer !== undefined && isLaneOpponent(me, killer);
   const ward =
-    myPoint && killerFrom && killerSpeed
+    myPoint && killerFrom && killerSpeed && !killedByLaneOpponent
       ? chooseWard(myPoint, killerFrom, view.deathPoint, killerSpeed)
       : null;
 
