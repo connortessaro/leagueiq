@@ -26,11 +26,11 @@ def negative_rules(rules: list[RuleType]) -> list[RuleType]:
     return [rule for rule in rules if rule.severity >= 3]
 
 
-def is_off_role(role: str | None, recent_roles: list[str]) -> bool:
-    if role is None or not recent_roles:
+def is_off_role(lane: str | None, recent_lanes: list[str]) -> bool:
+    if lane is None or not recent_lanes:
         return False
-    games_per_role = Counter(recent_roles)
-    return games_per_role[role] < max(games_per_role.values())
+    games_per_lane = Counter(recent_lanes)
+    return games_per_lane[lane] < max(games_per_lane.values())
 
 
 def evaluate_focus(

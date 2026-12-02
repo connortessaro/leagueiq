@@ -104,19 +104,19 @@ def test_unknown_when_drill_rule_is_not_an_engine_rule():
 
 
 def test_a_game_in_your_usual_role_is_on_role():
-    recent_roles = ["CARRY"] * 15 + ["SOLO"] * 5
-    assert is_off_role("CARRY", recent_roles) is False
+    recent_lanes = ["BOTTOM"] * 15 + ["UTILITY"] * 5
+    assert is_off_role("BOTTOM", recent_lanes) is False
 
 
 def test_a_game_outside_your_most_common_role_is_off_role():
-    recent_roles = ["CARRY"] * 15 + ["SOLO"] * 5
-    assert is_off_role("SOLO", recent_roles) is True
+    recent_lanes = ["BOTTOM"] * 15 + ["UTILITY"] * 5
+    assert is_off_role("UTILITY", recent_lanes) is True
 
 
 def test_a_role_tied_for_most_common_is_on_role():
-    assert is_off_role("SOLO", ["CARRY", "SOLO", "CARRY", "SOLO"]) is False
+    assert is_off_role("TOP", ["BOTTOM", "TOP", "BOTTOM", "TOP"]) is False
 
 
 def test_a_game_without_a_role_is_not_off_role():
-    assert is_off_role(None, ["CARRY", "CARRY"]) is False
-    assert is_off_role("CARRY", []) is False
+    assert is_off_role(None, ["BOTTOM", "BOTTOM"]) is False
+    assert is_off_role("BOTTOM", []) is False

@@ -93,8 +93,9 @@ def process_finished_match(
 
 
 def played_off_role(match_summary: dict) -> bool:
-    recent_roles = db.get_recent_roles(match_summary["puuid"], ROLE_HISTORY_GAMES)
-    return is_off_role(match_summary["role"], recent_roles)
+    puuid = match_summary["puuid"]
+    recent_lanes = db.get_recent_lanes(puuid, ROLE_HISTORY_GAMES)
+    return is_off_role(db.get_lane(match_summary["match_id"], puuid), recent_lanes)
 
 
 def measured_features(match_id: str, puuid: str) -> set[str]:
