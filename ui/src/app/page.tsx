@@ -25,8 +25,11 @@ import {
   wholeNumber,
 } from "@/lib/format";
 import { goalForRule, measureFor, rankedProblems } from "@/lib/goals";
+import { PATTERNS } from "@/lib/deaths";
+import { verdictText } from "@/lib/verdict";
 import {
   type TrendPoint,
+  currentVerdict,
   latestReview,
   matchDetail,
   openDrill,
@@ -99,10 +102,7 @@ export default async function OverviewPage() {
   const now = requestTimeMs();
 
   const problems = rankedProblems(rules, drill?.rule_name ?? null);
-  const biggest = problems[0] ?? null;
-  const biggestMeasure = biggest
-    ? measureFor(biggest.rule_name, features)
-    : null;
+  const verdict = currentVerdict();
   const drillGoal = drill ? goalForRule(drill.rule_name) : null;
   const drillMeasure = drill ? measureFor(drill.rule_name, features) : null;
   const endedAt =
@@ -335,12 +335,11 @@ export default async function OverviewPage() {
             ))}
           </dl>
 
-          {biggest && (
-            <p className="mt-5 text-pretty">
-              <span className="text-muted-foreground">Biggest problem: </span>
-              <span className="font-medium">{biggest.rule_name}</span>
-              {biggestMeasure &&
-                `, ${biggestMeasure.goal.valueText(biggestMeasure.value)}`}
+          {verdict && (
+            <p className="mt-5 max-w-prose text-pretty">
+              <span className="text-muted-foreground">Main problem. </span>
+              <span className="font-medium">{verdictText(verdict)}</span>{" "}
+              {PATTERNS[verdict.pattern].rule}
             </p>
           )}
 

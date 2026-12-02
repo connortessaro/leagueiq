@@ -3,7 +3,7 @@ import { type TableData, STORED_TABLES, tableData } from "@/lib/data-table";
 import { rows } from "@/lib/db";
 import { PATTERNS, deathView } from "@/lib/deaths";
 import { matchResult, resultText } from "@/lib/format";
-import { deathReview } from "@/lib/queries";
+import { matchTimeline } from "@/lib/queries";
 import { type TableQuery, buildQuery } from "@/lib/table-query";
 
 export function tableColumns(table: string): string[] {
@@ -54,7 +54,7 @@ export function myDeaths(
     [Math.max(0, lastGames)],
   );
   const deathRows = games.flatMap(({ match_id }) => {
-    const review = deathReview(match_id);
+    const review = matchTimeline(match_id);
     const timeline = review?.timeline;
     if (!review || !timeline) return [];
     const game = `${review.match.champion_name} ${resultText(matchResult(review.match.win)).toLowerCase()}`;

@@ -247,3 +247,14 @@ describe("coach tools", () => {
     expect(result).toHaveProperty("error");
   });
 });
+
+describe("currentVerdict", () => {
+  it("takes the main problem from how you died in recent Riot games", async () => {
+    const { currentVerdict } = await import("./queries");
+    const verdict = currentVerdict();
+
+    expect(verdict?.totalDeaths).toBe(2);
+    expect(verdict?.lastGameMatchId).toBe("NA1_NEW");
+    expect(verdict?.games).toBe(3);
+  });
+});

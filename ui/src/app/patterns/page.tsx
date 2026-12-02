@@ -4,20 +4,38 @@ import { PatternSummary } from "@/components/patterns/pattern-summary";
 import { SeverityBadge } from "@/components/status-badges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ruleSection } from "@/lib/format";
+import { PATTERNS } from "@/lib/deaths";
 import { repeatedRules } from "@/lib/patterns";
+import { currentVerdict } from "@/lib/queries";
+import { verdictText } from "@/lib/verdict";
 
 export const metadata: Metadata = { title: "Patterns" };
 
 export default async function PatternsPage() {
   await connection();
   const rules = repeatedRules();
+  const verdict = currentVerdict();
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
       <h1 className="text-2xl font-semibold text-balance">Patterns</h1>
-      <p className="mt-1 max-w-prose text-muted-foreground">
-        Rules at severity 3 or higher that fired in at least two of your last
-        ten games.
+      {verdict && (
+        <section
+          aria-labelledby="main-problem"
+          className="mt-4 max-w-prose rounded-xl border bg-card p-4"
+        >
+          <h2 id="main-problem" className="text-sm text-muted-foreground">
+            Main problem
+          </h2>
+          <p className="mt-1 text-lg font-medium text-pretty">
+            {verdictText(verdict)}
+          </p>
+          <p className="mt-1 text-pretty">{PATTERNS[verdict.pattern].rule}</p>
+        </section>
+      )}
+      <p className="mt-4 max-w-prose text-muted-foreground">
+        Below: problems the game report flagged as serious in at least two of
+        your last ten games.
       </p>
 
       {rules.length === 0 ? (

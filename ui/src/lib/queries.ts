@@ -4,9 +4,16 @@ import {
   type Frame,
   type Kill,
   LANING_ENDS_MS,
+  deathView,
   habitShare,
   pickContrast,
 } from "@/lib/deaths";
+import {
+  type GameDeaths,
+  type Verdict,
+  VERDICT_GAMES,
+  pickVerdict,
+} from "@/lib/verdict";
 import type { Features } from "@/lib/goals";
 import {
   type MatchResult,
@@ -207,9 +214,17 @@ type FrameRow = {
   move_speed: number;
 };
 
-type WardRow = { timestamp: number; participant_id: number; ward_type: string | null };
+type WardRow = {
+  timestamp: number;
+  participant_id: number;
+  ward_type: string | null;
+};
 
-type PurchaseRow = { timestamp: number; participant_id: number; item_id: number };
+type PurchaseRow = {
+  timestamp: number;
+  participant_id: number;
+  item_id: number;
+};
 
 type TowerRow = {
   timestamp: number;
@@ -345,24 +360,75 @@ function bestOtherHabit(
     const share = timeline === null ? null : teamHabit(timeline);
     return share === null
       ? []
-      : [{ id: other.match_id, durationSeconds: other.game_duration, share, match: withResult(other) }];
+      : [
+          {
+            id: other.match_id,
+            durationSeconds: other.game_duration,
+            share,
+            match: withResult(other),
+          },
+        ];
   });
   const best = pickContrast(thisGameShare, candidates);
   return best === null ? null : { match: best.match, share: best.share };
 }
 
-export function deathReview(matchId: string): DeathReview | null {
+export function matchTimeline(
+  matchId: string,
+): { match: Match; puuid: string; timeline: Timeline | null } | null {
   const row = one<MatchRow & { puuid: string }>(
     `SELECT ${MATCH_COLUMNS}, puuid FROM matches WHERE match_id = ?`,
     [matchId],
   );
   if (!row) return null;
   const { puuid, ...matchRow } = row;
-  const match = withResult(matchRow);
-  if (!timelineStored()) {
+  return {
+    match: withResult(matchRow),
+    puuid,
+    timeline: timelineStored() ? timelineFor(matchId, puuid) : null,
+  };
+}
+
+export function recentGameDeaths(limit = VERDICT_GAMES): GameDeaths[] {
+  if (!timelineStored()) return [];
+  const games = rows<{ match_id: string; puuid: string }>(
+    `SELECT m.match_id, m.puuid FROM matches m
+     WHERE substr(m.match_id, 1, 5) != 'LIVE_'
+       AND EXISTS (SELECT 1 FROM participant_frames f WHERE f.match_id = m.match_id)
+     ORDER BY m.match_date DESC LIMIT ?`,
+    [limit],
+  );
+  return games.flatMap(({ match_id, puuid }) => {
+    const timeline = timelineFor(match_id, puuid);
+    if (timeline === null) return [];
+    return [
+      {
+        matchId: match_id,
+        patterns: timeline.deaths.map(
+          (death) =>
+            deathView(
+              death,
+              timeline.frames,
+              timeline.participants,
+              timeline.me,
+            ).diagnosis.pattern,
+        ),
+      },
+    ];
+  });
+}
+
+export function currentVerdict(): Verdict | null {
+  return pickVerdict(recentGameDeaths());
+}
+
+export function deathReview(matchId: string): DeathReview | null {
+  const found = matchTimeline(matchId);
+  if (!found) return null;
+  const { match, puuid, timeline } = found;
+  if (timeline === null && !timelineStored()) {
     return { match, timeline: null, habit: { thisGame: null, best: null } };
   }
-  const timeline = timelineFor(matchId, puuid);
   const thisGame = timeline === null ? null : teamHabit(timeline);
   return {
     match,

@@ -10,6 +10,9 @@ import { z } from "zod";
 import { myDeaths, readTable, storedTablesText } from "@/lib/coach-tools";
 import { STORED_TABLES } from "@/lib/data-table";
 import { rows } from "@/lib/db";
+import { PATTERNS } from "@/lib/deaths";
+import { currentVerdict } from "@/lib/queries";
+import { verdictText } from "@/lib/verdict";
 import { MAX_QUERY_ROWS, QUERY_OPS } from "@/lib/table-query";
 
 const provider = createOpenAI({
@@ -54,10 +57,14 @@ export async function POST(request: Request) {
   const { messages } = (await request.json()) as { messages: UIMessage[] };
 
   const tablesText = storedTablesText();
+  const verdict = currentVerdict();
+  const verdictLine = verdict
+    ? `\n\nConnor's main problem, from how he died in recent games, is ${verdictText(verdict)} The rule for it: ${PATTERNS[verdict.pattern].rule} The dashboard shows this same main problem on every page. Coach toward it. Do not name a different main problem or invent a new drill unless he asks.`
+    : "";
   const result = streamText({
     stopWhen: stepCountIs(8),
     model: provider.chat(process.env.LEAGUEIQ_LIVE_MODEL ?? "glm-5.3-flash"),
-    system: COACH_SYSTEM,
+    system: COACH_SYSTEM + verdictLine,
     messages: await convertToModelMessages(messages),
     tools: {
       recent_matches: tool({
