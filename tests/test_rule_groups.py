@@ -5,6 +5,7 @@ import storage.db as db
 from features.feature_builder import extract_features
 from rules.registry import RULE_GROUPS, group_for_rule
 from tests.test_feature_builder import event, match_row
+from tests.timeline_fakes import death_alone, store_timeline
 
 EVENT_TYPES = (
     "DRAGON_PARTICIPATION",
@@ -28,6 +29,7 @@ def every_feature_name(tmp_path):
     db.insert_match(match_row("NA1_1", "p1", level_at_10=8))
     for event_type in EVENT_TYPES:
         db.insert_event(event("NA1_1", "p1", event_type, 60_000))
+    store_timeline("NA1_1", "p1", [death_alone(20)])
     names = {feature["feature_name"] for feature in extract_features("NA1_1", "p1")}
     yield names
     db.close_connection()

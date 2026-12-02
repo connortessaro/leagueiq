@@ -1,4 +1,11 @@
 import storage.db as db
+from analysis.death_patterns import (
+    PATTERN_FEATURES,
+    TEAMMATE_NEAR_SHARE,
+    death_pattern_counts,
+    game_from_timeline,
+    teammate_near_share,
+)
 
 
 def extract_features(match_id: str, puuid: str) -> list[dict]:
@@ -131,7 +138,32 @@ def extract_features(match_id: str, puuid: str) -> list[dict]:
         event_feat = event_features(event)
         if event_feat:
             features.append(event_feat)
+    features += timeline_features(match_id, puuid)
     return features
+
+
+def timeline_features(match_id: str, puuid: str) -> list[dict]:
+    if not db.has_timeline(match_id):
+        return []
+    game = game_from_timeline(db.get_timeline(match_id), puuid)
+    if game is None:
+        return []
+    values = {
+        PATTERN_FEATURES[pattern]: count
+        for pattern, count in death_pattern_counts(game).items()
+    }
+    share = teammate_near_share(game)
+    if share is not None:
+        values[TEAMMATE_NEAR_SHARE] = share
+    return [
+        {
+            "feature_name": feature_name,
+            "feature_value": value,
+            "match_id": match_id,
+            "puuid": puuid,
+        }
+        for feature_name, value in values.items()
+    ]
 
 
 def event_features(event: dict) -> dict | None:

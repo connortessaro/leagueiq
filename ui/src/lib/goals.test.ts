@@ -43,6 +43,12 @@ describe("passes", () => {
       ["herald_participation", 1, 0],
       ["baron_participation", 1, 0],
       ["structure_participation", 1, 0],
+      ["lane_deaths", 1, 2],
+      ["caught_alone_deaths", 1, 2],
+      ["outnumbered_deaths", 1, 2],
+      ["teamfight_deaths", 1, 2],
+      ["even_fight_deaths", 1, 2],
+      ["teammate_near_share", 0.65, 0.64],
     ];
     for (const [group, passing, failing] of edges) {
       expect(passes(PASS_GOALS[group], passing), group).toBe(true);
@@ -68,6 +74,16 @@ describe("measureFor and goalForRule", () => {
   it("has no measure when the game did not record the feature", () => {
     expect(measureFor("Poor Early CS", lastGameFeatures)).toBeNull();
     expect(goalForRule("Poor Early CS")).toBe(PASS_GOALS.cs_at_10);
+  });
+
+  it("measures a death pattern drill by last game's count of that pattern", () => {
+    const measure = measureFor("Outnumbered: 2+ deaths", {
+      outnumbered_deaths: 3,
+      caught_alone_deaths: 1,
+    });
+    expect(measure?.goal).toBe(PASS_GOALS.outnumbered_deaths);
+    expect(measure?.value).toBe(3);
+    expect(meterPositions(PASS_GOALS.outnumbered_deaths, 3)).not.toBeNull();
   });
 
   it("has no goal for a rule outside every group", () => {
