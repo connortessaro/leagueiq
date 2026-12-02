@@ -11,7 +11,7 @@ function signature(rules: { rule_name: string; games: number }[]) {
   return rules.map((r) => `${r.rule_name}:${r.games}`).join(",");
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const rules = repeatedRules();
   if (rules.length === 0) {
     return Response.json({ summary: null, rules });
@@ -38,11 +38,16 @@ export async function GET() {
     "why it keeps happening, and one concrete thing to change next game.",
   ].join("\n");
 
-  const result = await generateText({
-    model: provider.chat(process.env.LEAGUEIQ_LIVE_MODEL ?? "glm-5.3-flash"),
-    prompt,
-  });
-
-  cached = { at: Date.now(), text: result.text, key };
-  return Response.json({ summary: result.text, rules });
+  try {
+    const result = await generateText({
+      model: provider.chat(process.env.LEAGUEIQ_LIVE_MODEL ?? "glm-5.3-flash"),
+      prompt,
+      abortSignal: request.signal,
+    });
+    cached = { at: Date.now(), text: result.text, key };
+    return Response.json({ summary: result.text, rules });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return Response.json({ summary: null, rules, error: message }, { status: 502 });
+  }
 }

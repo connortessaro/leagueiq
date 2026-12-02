@@ -73,13 +73,18 @@ export type ConversationScrollButtonProps = ComponentProps<typeof Button>;
 
 export const ConversationScrollButton = ({
   className,
+  onClick,
   ...props
 }: ConversationScrollButtonProps) => {
   const { isAtBottom, scrollToBottom } = useStickToBottomContext();
 
-  const handleScrollToBottom = useCallback(() => {
-    scrollToBottom();
-  }, [scrollToBottom]);
+  const handleScrollToBottom = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      scrollToBottom();
+      onClick?.(event);
+    },
+    [scrollToBottom, onClick]
+  );
 
   return (
     !isAtBottom && (
