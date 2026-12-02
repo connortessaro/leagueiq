@@ -30,7 +30,7 @@ export const PATTERNS: Record<PatternId, Pattern> = {
   },
   alone: {
     name: "Caught alone",
-    rule: "After 14:00, stay within reach of a teammate unless you have vision.",
+    rule: "Stay within reach of a teammate unless you can see where the enemy jungler is.",
   },
   outnumbered: {
     name: "Outnumbered",
@@ -338,4 +338,18 @@ export function deathFacts(view: DeathView): string {
   const ally = view.nearestAlly;
   if (ally === null) return `${where} No teammate position was recorded.`;
   return `${where} Nearest teammate, ${ally.championName}, about ${roundedUnits(ally.distance)} units away.`;
+}
+
+export const CONTRAST_MIN_SECONDS = 25 * 60;
+
+export type ContrastCandidate = { id: string; durationSeconds: number; share: number };
+
+export function pickContrast<T extends ContrastCandidate>(
+  thisGameShare: number | null,
+  candidates: T[],
+): T | null {
+  if (thisGameShare === null) return null;
+  const long = candidates.filter((game) => game.durationSeconds >= CONTRAST_MIN_SECONDS);
+  const best = long.reduce<T | null>((top, game) => (top === null || game.share > top.share ? game : top), null);
+  return best !== null && best.share > thisGameShare ? best : null;
 }
