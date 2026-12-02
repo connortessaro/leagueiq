@@ -148,7 +148,7 @@ def timeline_features(match_id: str, puuid: str) -> list[dict]:
     game = game_from_timeline(db.get_timeline(match_id), puuid)
     if game is None:
         return []
-    values = {
+    values: dict[str, float] = {
         PATTERN_FEATURES[pattern]: count
         for pattern, count in death_pattern_counts(game).items()
     }
