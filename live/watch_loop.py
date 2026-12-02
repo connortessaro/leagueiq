@@ -1,10 +1,3 @@
-"""The watch loop as a plain process, no UI attached.
-
-Polls the live client, persists capture marks and events, coaches on
-drift, and runs the review pipeline when a game ends. The loop is the
-product; anything that renders it is a viewer.
-"""
-
 import os
 import subprocess
 import threading
