@@ -1,0 +1,138 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import Database from "better-sqlite3";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const repoRoot = path.resolve(__dirname, "../../..");
+const folder = mkdtempSync(path.join(tmpdir(), "leagueiq-deaths-"));
+const dbPath = path.join(folder, "test.db");
+process.env.LEAGUEIQ_DB_PATH = dbPath;
+
+const PUUID = "riot-puuid";
+const ME = 2;
+const ALLY = 3;
+const ENEMY = 1;
+const LANE = { x: 13000, y: 4000 };
+const FAR = { x: 1000, y: 13000 };
+
+function createDatabase() {
+  execFileSync(
+    "uv",
+    [
+      "run",
+      "--project",
+      repoRoot,
+      "python",
+      "-c",
+      `import storage.db as db; db.open_connection(${JSON.stringify(dbPath)}); db.init_db(); db.close_connection()`,
+    ],
+    { cwd: repoRoot, stdio: "pipe" },
+  );
+  const database = new Database(dbPath);
+  const account = database.prepare(
+    "INSERT INTO accounts (puuid, riot_id, tag_line) VALUES (?, 'me', '1103')",
+  );
+  account.run(PUUID);
+  account.run("local:me#1");
+  const match = database.prepare(
+    `INSERT INTO matches (match_id, puuid, match_date, game_duration, champion_name,
+       kills, deaths, assists, win) VALUES (?, ?, ?, ?, 'Jhin', ?, ?, ?, ?)`,
+  );
+  match.run("NA1_NEW", PUUID, 4000, 2275, 5, 11, 4, 0);
+  match.run("NA1_OLD", PUUID, 3000, 1800, 17, 4, 16, 1);
+  match.run("NA1_FEW", PUUID, 2000, 1200, 8, 1, 3, 1);
+  match.run("NA1_NOLINE", PUUID, 1000, 1800, 9, 0, 9, 1);
+  match.run("LIVE_1", "local:me#1", 5000, 1800, 2, 3, 4, null);
+
+  const participant = database.prepare(
+    `INSERT INTO match_participants (match_id, participant_id, puuid, team_id, champion_name,
+       team_position) VALUES (?, ?, ?, ?, ?, ?)`,
+  );
+  const position = database.prepare(
+    "INSERT INTO timeline_positions (match_id, minute, participant_id, x, y) VALUES (?, ?, ?, ?, ?)",
+  );
+  function timeline(
+    matchId: string,
+    allyNearFromMinute14: (minute: number) => boolean,
+  ) {
+    participant.run(matchId, ENEMY, "riot-enemy", 100, "Diana", "MIDDLE");
+    participant.run(matchId, ME, PUUID, 200, "Jhin", "BOTTOM");
+    participant.run(matchId, ALLY, "riot-ally", 200, "Zyra", "UTILITY");
+    for (let minute = 0; minute <= 16; minute += 1) {
+      position.run(matchId, minute, ENEMY, FAR.x, FAR.y);
+      position.run(matchId, minute, ME, LANE.x, LANE.y);
+      const allyNear = minute < 14 || allyNearFromMinute14(minute);
+      const allySpot = allyNear ? LANE : FAR;
+      position.run(matchId, minute, ALLY, allySpot.x, allySpot.y);
+    }
+  }
+  timeline("NA1_NEW", () => false);
+  timeline("NA1_OLD", (minute) => minute === 14);
+  timeline("NA1_FEW", () => true);
+
+  const kill = database.prepare(
+    `INSERT INTO champion_kills (match_id, timestamp, killer_id, victim_id, assisting_ids, x, y)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  );
+  kill.run("NA1_NEW", 900_000, ENEMY, ME, "[]", LANE.x, LANE.y);
+  kill.run("NA1_NEW", 300_000, ENEMY, ME, "[4, 5]", LANE.x, LANE.y);
+  kill.run("NA1_NEW", 400_000, ME, ENEMY, "[3]", LANE.x, LANE.y);
+  database.close();
+}
+
+beforeAll(() => {
+  createDatabase();
+});
+
+afterAll(() => {
+  rmSync(folder, { recursive: true, force: true });
+});
+
+describe("deathReview", () => {
+  it("returns your deaths in order with the kill details", async () => {
+    const { deathReview } = await import("./queries");
+    const review = deathReview("NA1_NEW");
+
+    expect(review?.timeline?.me).toBe(ME);
+    expect(
+      review?.timeline?.deaths.map((d) => [d.timestamp, d.assistingIds]),
+    ).toEqual([
+      [300_000, [4, 5]],
+      [900_000, []],
+    ]);
+  });
+
+  it("returns every player's position for every minute", async () => {
+    const { deathReview } = await import("./queries");
+    const frames = deathReview("NA1_NEW")?.timeline?.frames ?? [];
+
+    expect(frames).toHaveLength(17);
+    expect(frames[15][ALLY]).toEqual(FAR);
+    expect(frames[15][ME]).toEqual(LANE);
+  });
+
+  it("measures your teammate habit after 14:00 against your best other game", async () => {
+    const { deathReview } = await import("./queries");
+    const review = deathReview("NA1_NEW");
+
+    expect(review?.habit.thisGame).toBe(0);
+    expect(review?.habit.best?.match.match_id).toBe("NA1_FEW");
+    expect(review?.habit.best?.share).toBe(1);
+  });
+
+  it("has no timeline for a live-only game", async () => {
+    const { deathReview } = await import("./queries");
+    const review = deathReview("LIVE_1");
+
+    expect(review?.match.match_id).toBe("LIVE_1");
+    expect(review?.timeline).toBeNull();
+  });
+
+  it("returns null for a match that does not exist", async () => {
+    const { deathReview } = await import("./queries");
+
+    expect(deathReview("NA1_MISSING")).toBeNull();
+  });
+});
