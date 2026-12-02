@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellText, tableData } from "./data-table";
+import { cellText, tableData, tableState } from "./data-table";
 
 const zone = "America/New_York";
 
@@ -25,6 +25,29 @@ describe("cellText", () => {
 
   it("returns null for a missing value", () => {
     expect(cellText("checked_match_id", null)).toBeNull();
+  });
+});
+
+describe("tableState", () => {
+  const data = { columns: ["kills"], numeric: [true], cells: [["5"]] };
+
+  it("is ready when the response is ok and has a table", () => {
+    expect(tableState(true, 200, data)).toEqual({ kind: "ready", data });
+  });
+
+  it("fails with the server's error, or the status when there is none", () => {
+    expect(tableState(false, 400, { error: "unknown table" })).toEqual({
+      kind: "failed",
+      message: "unknown table",
+    });
+    expect(tableState(false, 500, {})).toEqual({
+      kind: "failed",
+      message: "HTTP 500",
+    });
+  });
+
+  it("fails when an ok response has no table", () => {
+    expect(tableState(true, 200, {}).kind).toBe("failed");
   });
 });
 
