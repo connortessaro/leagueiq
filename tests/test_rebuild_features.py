@@ -1,3 +1,5 @@
+import sqlite3
+
 import storage.db as db
 from features.feature_builder import build_features
 from features.rebuild import rebuild_all_matches, rebuild_match
@@ -122,3 +124,81 @@ def test_one_failing_match_does_not_stop_the_rest_or_lose_its_features(tmp_path)
     assert {match_id for match_id, _, _ in results} == {"NA1_OLDER", "NA1_NEWER"}
     assert kept == [("cs_total", 7)]
     assert older
+
+
+def stale_feature(match_id):
+    return {
+        "match_id": match_id,
+        "puuid": "p1",
+        "feature_name": "cs_total",
+        "feature_value": 7,
+    }
+
+
+def test_a_failed_insert_keeps_the_old_features(tmp_path, monkeypatch):
+    open_database(tmp_path)
+    db.insert_match(match_row("NA1_1", "p1"))
+    db.insert_feature(stale_feature("NA1_1"))
+    db.replace_match_rules("NA1_1", "p1", [RuleType("Stale Rule", "old", 5)])
+    real_execute = db._cur().execute
+    calls = {"inserts": 0}
+
+    def fail_on_second_insert(sql, *args):
+        if sql.startswith("INSERT INTO features"):
+            calls["inserts"] += 1
+            if calls["inserts"] == 2:
+                raise sqlite3.OperationalError("database is locked")
+        return real_execute(sql, *args)
+
+    monkeypatch.setattr(db, "_cur", lambda: FakeCursor(fail_on_second_insert))
+
+    rebuilt, failed = rebuild_all_matches()
+    monkeypatch.undo()
+    kept = feature_rows("NA1_1", "p1")
+    rules = {row["rule_name"] for row in db.get_match_rules("NA1_1", "p1")}
+    db.close_connection()
+
+    assert [match_id for match_id, _ in failed] == ["NA1_1"]
+    assert kept == [("cs_total", 7)]
+    assert rules == {"Stale Rule"}
+
+
+def test_failing_rules_keep_the_old_features(tmp_path, monkeypatch):
+    import features.rebuild as rebuild
+
+    open_database(tmp_path)
+    db.insert_match(match_row("NA1_1", "p1"))
+    db.insert_feature(stale_feature("NA1_1"))
+
+    def rules_crash(features):
+        raise RuntimeError("rules crashed")
+
+    monkeypatch.setattr(rebuild, "rules_for_features", rules_crash)
+    rebuilt, failed = rebuild_all_matches()
+    kept = feature_rows("NA1_1", "p1")
+    db.close_connection()
+
+    assert [match_id for match_id, _ in failed] == ["NA1_1"]
+    assert kept == [("cs_total", 7)]
+
+
+def test_a_zero_length_game_rebuilds(tmp_path):
+    open_database(tmp_path)
+    db.insert_match(
+        match_row("LIVE_0", "p1", game_duration=0, game_cs_per_minute=None)
+    )
+
+    rebuilt, failed = rebuild_all_matches()
+    db.close_connection()
+
+    assert failed == []
+    assert [match_id for match_id, _, _ in rebuilt] == ["LIVE_0"]
+
+
+class FakeCursor:
+    def __init__(self, execute):
+        self.execute = execute
+        self.real = db.cursor
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
