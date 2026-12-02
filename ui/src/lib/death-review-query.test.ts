@@ -51,7 +51,8 @@ function createDatabase() {
        team_position) VALUES (?, ?, ?, ?, ?, ?)`,
   );
   const position = database.prepare(
-    "INSERT INTO timeline_positions (match_id, minute, participant_id, x, y) VALUES (?, ?, ?, ?, ?)",
+    `INSERT INTO participant_frames (match_id, minute, participant_id, x, y, current_gold,
+       level, health, health_max, move_speed, jungle_cs) VALUES (?, ?, ?, ?, ?, 500, 6, 400, 1000, 345, 0)`,
   );
   function timeline(
     matchId: string,
@@ -79,6 +80,22 @@ function createDatabase() {
   kill.run("NA1_NEW", 900_000, ENEMY, ME, "[]", LANE.x, LANE.y);
   kill.run("NA1_NEW", 300_000, ENEMY, ME, "[4, 5]", LANE.x, LANE.y);
   kill.run("NA1_NEW", 400_000, ME, ENEMY, "[3]", LANE.x, LANE.y);
+  database
+    .prepare(
+      "INSERT INTO ward_events (match_id, timestamp, participant_id, ward_type) VALUES (?, ?, ?, ?)",
+    )
+    .run("NA1_NEW", 250_000, ME, "YELLOW_TRINKET");
+  database
+    .prepare(
+      "INSERT INTO item_purchases (match_id, timestamp, participant_id, item_id) VALUES (?, ?, ?, ?)",
+    )
+    .run("NA1_NEW", 20_000, ME, 2055);
+  database
+    .prepare(
+      `INSERT INTO towers_destroyed (match_id, timestamp, team_id, lane, tower_type, x, y)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run("NA1_NEW", 700_000, 200, "BOT_LANE", "OUTER_TURRET", 13861, 4516);
   database.close();
 }
 
@@ -111,6 +128,41 @@ describe("deathReview", () => {
     expect(frames).toHaveLength(17);
     expect(frames[15][ALLY]).toEqual(FAR);
     expect(frames[15][ME]).toEqual(LANE);
+  });
+
+  it("returns each player's gold, level, health and speed for every minute", async () => {
+    const { deathReview } = await import("./queries");
+    const stats = deathReview("NA1_NEW")?.timeline?.stats ?? [];
+
+    expect(stats).toHaveLength(17);
+    expect(stats[15][ME]).toEqual({
+      currentGold: 500,
+      level: 6,
+      health: 400,
+      healthMax: 1000,
+      moveSpeed: 345,
+    });
+  });
+
+  it("returns your wards, item buys and the towers that fell", async () => {
+    const { deathReview } = await import("./queries");
+    const timeline = deathReview("NA1_NEW")?.timeline;
+
+    expect(timeline?.wards).toEqual([
+      { timestamp: 250_000, participantId: ME, wardType: "YELLOW_TRINKET" },
+    ]);
+    expect(timeline?.purchases).toEqual([
+      { timestamp: 20_000, participantId: ME, itemId: 2055 },
+    ]);
+    expect(timeline?.towersDown).toEqual([
+      {
+        timestamp: 700_000,
+        teamId: 200,
+        lane: "BOT_LANE",
+        towerType: "OUTER_TURRET",
+        point: { x: 13861, y: 4516 },
+      },
+    ]);
   });
 
   it("compares your teammate habit after 14:00 with your best long game", async () => {
