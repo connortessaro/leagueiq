@@ -10,7 +10,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from coach.loop import process_finished_match
-from ingest.ingest_pipeline import find_finished_riot_match, ingest_account
+from ingest.ingest_pipeline import (
+    MIN_GAME_SECONDS,
+    find_finished_riot_match,
+    ingest_account,
+)
 from ingest.riot_client import RiotError, RiotKeyRejected
 from live import live_client
 from live.capture import GameCapture
@@ -34,7 +38,7 @@ RIOT_KEY_REJECTED_MESSAGE = (
 @dataclass
 class PendingRiotLookup:
     riot_puuid: str
-    capture_row: dict
+    live_row: dict
     capture_started_ms: int
     champion_name: str
     coach_lines: list[str]
@@ -49,7 +53,7 @@ class WatchLoop:
         self.notify = notify
         self.now = now
         self.riot_puuid: str | None = None
-        self.pending_lookup: PendingRiotLookup | None = None
+        self.pending_lookups: list[PendingRiotLookup] = []
         self.watcher = GameWatcher()
         self.event_tracker = EventTracker()
         self.capture = GameCapture()
@@ -66,6 +70,7 @@ class WatchLoop:
         db.init_db()
         puuid = self.local_account(self.riot_id)
         self.connect_riot_account()
+        self.resume_unreviewed_games()
         self.notify(f"Watching games for {self.riot_id}. Ctrl+C to stop.")
         try:
             while not self.stop_event.is_set():
@@ -84,7 +89,8 @@ class WatchLoop:
         finished = self.watcher.on_poll(game_data)
         if finished is not None:
             self.finish_game(finished.match_id, puuid)
-        self.try_riot_lookup()
+        if self.watcher.state != "in_game":
+            self.try_riot_lookups()
 
     def connect_riot_account(self) -> None:
         self.riot_puuid = None
@@ -106,7 +112,10 @@ class WatchLoop:
         except ValueError as error:
             self.notify(f"Review failed: {error}")
         else:
-            self.start_review(capture_row)
+            if capture_row["game_duration"] < MIN_GAME_SECONDS:
+                self.notify("Game shorter than 15 minutes. Not stored or reviewed.")
+            else:
+                self.start_review(store_live_row(capture_row))
         self.capture = GameCapture()
         self.event_tracker = EventTracker()
         self.monitor = None
@@ -115,39 +124,66 @@ class WatchLoop:
         self.interventions = []
         self.early_deaths = 0
 
-    def start_review(self, capture_row: dict) -> None:
-        capture_started_ms = self.capture.session_key
-        champion_name = self.capture.champion_name
+    def start_review(self, live_row: dict) -> None:
+        self.wait_for_riot_or_review(
+            live_row,
+            capture_started_ms=self.capture.session_key,
+            coach_lines=self.interventions,
+            give_up_at=self.now() + RIOT_LOOKUP_GIVE_UP_SECONDS,
+        )
+
+    def resume_unreviewed_games(self) -> None:
+        for live_row in db.get_unreviewed_live_matches():
+            self.wait_for_riot_or_review(
+                live_row,
+                capture_started_ms=live_row["match_date"]
+                - live_row["game_duration"] * 1000,
+                coach_lines=[],
+                give_up_at=live_row["match_date"] / 1000 + RIOT_LOOKUP_GIVE_UP_SECONDS,
+            )
+
+    def wait_for_riot_or_review(
+        self,
+        live_row: dict,
+        capture_started_ms: int | None,
+        coach_lines: list[str],
+        give_up_at: float,
+    ) -> None:
+        champion_name = live_row["champion_name"]
         if (
             self.riot_puuid is None
             or capture_started_ms is None
             or champion_name is None
         ):
-            self.review_match(capture_row, self.interventions)
+            self.review_match(live_row, coach_lines)
             return
-        now = self.now()
-        self.pending_lookup = PendingRiotLookup(
-            riot_puuid=self.riot_puuid,
-            capture_row=capture_row,
-            capture_started_ms=capture_started_ms,
-            champion_name=champion_name,
-            coach_lines=self.interventions,
-            give_up_at=now + RIOT_LOOKUP_GIVE_UP_SECONDS,
-            next_try_at=now,
+        self.pending_lookups.append(
+            PendingRiotLookup(
+                riot_puuid=self.riot_puuid,
+                live_row=live_row,
+                capture_started_ms=capture_started_ms,
+                champion_name=champion_name,
+                coach_lines=coach_lines,
+                give_up_at=give_up_at,
+                next_try_at=self.now(),
+            )
         )
         self.notify("Game finished. Waiting for Riot match data...")
 
-    def try_riot_lookup(self) -> None:
-        lookup = self.pending_lookup
-        now = self.now()
-        if lookup is None or now < lookup.next_try_at:
-            return
-        row_to_review = self.row_ready_for_review(lookup, now)
-        if row_to_review is None:
-            lookup.next_try_at = now + RIOT_LOOKUP_RETRY_SECONDS
-            return
-        self.pending_lookup = None
-        self.review_match(row_to_review, lookup.coach_lines)
+    def try_riot_lookups(self) -> None:
+        for lookup in list(self.pending_lookups):
+            now = self.now()
+            if now < lookup.next_try_at:
+                continue
+            row_to_review = self.row_ready_for_review(lookup, now)
+            if row_to_review is None:
+                lookup.next_try_at = now + RIOT_LOOKUP_RETRY_SECONDS
+                continue
+            self.pending_lookups.remove(lookup)
+            live_match_id = lookup.live_row["match_id"]
+            if row_to_review["match_id"] != live_match_id:
+                db.merge_live_match_into(live_match_id, row_to_review["match_id"])
+            self.review_match(row_to_review, lookup.coach_lines)
 
     def row_ready_for_review(self, lookup: PendingRiotLookup, now: float) -> dict | None:
         try:
@@ -157,19 +193,19 @@ class WatchLoop:
         except RiotKeyRejected:
             self.notify(RIOT_KEY_REJECTED_MESSAGE)
             self.riot_puuid = None
-            return lookup.capture_row
+            return lookup.live_row
         except (RiotError, requests.RequestException):
             riot_match_id = None
         except Exception as error:
             self.notify(f"Riot lookup failed, reviewing live capture: {error}")
-            return lookup.capture_row
+            return lookup.live_row
         if riot_match_id is not None:
             riot_row = db.get_match(riot_match_id, lookup.riot_puuid)
             if riot_row is not None:
                 return riot_row
         if now >= lookup.give_up_at:
             self.notify("Riot match data never arrived. Reviewing the live capture.")
-            return lookup.capture_row
+            return lookup.live_row
         return None
 
     def review_match(self, match_row: dict, coach_lines: list[str]) -> None:
@@ -245,6 +281,15 @@ class WatchLoop:
             f'display notification "{message}" with title "LeagueIQ Coach"'
         )
         subprocess.run(["osascript", "-e", script], capture_output=True)
+
+
+def store_live_row(capture_row: dict) -> dict:
+    live_row = dict(capture_row)
+    if live_row["match_id"] is None:
+        live_row["match_id"] = f"LIVE_{live_row['match_date']}"
+    if db.get_match(live_row["match_id"], live_row["puuid"]) is None:
+        db.insert_match(live_row)
+    return live_row
 
 
 _lock_handle = None

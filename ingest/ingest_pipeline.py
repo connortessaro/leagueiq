@@ -16,6 +16,8 @@ from ingest.champion_names import riot_champion_key
 from ingest.live_duplicates import merge_live_duplicates
 import storage.db as db
 
+MIN_GAME_SECONDS = 15 * 60
+
 
 def ingest_account(game_name: str, tag_line: str) -> str:
     puuid = fetch_puuid(game_name, tag_line)
@@ -35,7 +37,7 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
 
     game_duration_sec = match["info"].get("gameDuration", 0)
 
-    if game_duration_sec < 15 * 60:
+    if game_duration_sec < MIN_GAME_SECONDS:
         return False
 
     formatted_match = format_match(match, puuid)
