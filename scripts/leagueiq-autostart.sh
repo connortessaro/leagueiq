@@ -1,6 +1,4 @@
 #!/bin/bash
-# Starts LeagueIQ in a Terminal window when the League client is running.
-# Installed as a LaunchAgent; safe to run manually with LEAGUEIQ_ONCE=1.
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PATTERN="${LEAGUEIQ_PROCESS_PATTERN:-LeagueClient}"

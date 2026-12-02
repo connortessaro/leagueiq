@@ -96,7 +96,6 @@ def find_finished_riot_match(
 def ingest_matches(puuid: str, count: int) -> list[str]:
     fetched_match_ids = fetch_match_ids(puuid, count)
 
-    # Determine which matches are new
     match_ids_to_ingest = new_matches(fetched_match_ids, puuid)
 
     for match_id in match_ids_to_ingest:

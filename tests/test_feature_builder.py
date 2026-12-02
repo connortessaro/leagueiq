@@ -134,7 +134,7 @@ def test_rules_cover_kill_participation_end_to_end(tmp_path):
     db.close_connection()
 
     names = [rule.rule_name for rule in rules]
-    assert "Good Kill Participation" in names  # kp 0.6
+    assert "Good Kill Participation" in names
 
 
 def test_rules_cover_all_match_stats_end_to_end(tmp_path):
