@@ -46,31 +46,69 @@ def make_riot_match(match_id, puuid, champion, game_end_ms, duration_seconds=180
 
 
 def make_riot_timeline(match_id):
-    def frame(timestamp, my_gold, opponent_gold):
-        def player_frame(gold):
+    def frame(
+        timestamp, my_gold, opponent_gold, my_position, opponent_position, events
+    ):
+        def player_frame(gold, position):
             return {
                 "minionsKilled": 80,
                 "jungleMinionsKilled": 0,
                 "totalGold": gold,
                 "xp": 4500,
                 "level": 8,
+                "position": position,
             }
 
         return {
             "timestamp": timestamp,
             "participantFrames": {
-                "1": player_frame(my_gold),
-                "2": player_frame(opponent_gold),
+                "1": player_frame(my_gold, my_position),
+                "2": player_frame(opponent_gold, opponent_position),
             },
-            "events": [],
+            "events": events,
         }
 
     return {
         "metadata": {"matchId": match_id},
         "info": {
             "frames": [
-                frame(600000, 4100, 3900),
-                frame(900000, 6500, 6000),
+                frame(
+                    600012,
+                    4100,
+                    3900,
+                    {"x": 12000, "y": 1500},
+                    {"x": 12500, "y": 1800},
+                    [],
+                ),
+                frame(
+                    900025,
+                    6500,
+                    6000,
+                    {"x": 9000, "y": 4000},
+                    {"x": 9400, "y": 4300},
+                    [
+                        {
+                            "type": "CHAMPION_KILL",
+                            "timestamp": 845000,
+                            "killerId": 2,
+                            "victimId": 1,
+                            "position": {"x": 9100, "y": 4100},
+                        },
+                        {
+                            "type": "WARD_PLACED",
+                            "timestamp": 850000,
+                            "creatorId": 1,
+                        },
+                        {
+                            "type": "CHAMPION_KILL",
+                            "timestamp": 880000,
+                            "killerId": 1,
+                            "victimId": 2,
+                            "assistingParticipantIds": [3, 4],
+                            "position": {"x": 9300, "y": 4200},
+                        },
+                    ],
+                ),
             ]
         },
     }
