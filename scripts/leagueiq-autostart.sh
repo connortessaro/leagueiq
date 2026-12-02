@@ -21,11 +21,11 @@ client_running() {
 }
 
 leagueiq_running() {
-    pgrep -f "leagueiq both" > /dev/null || pgrep -f "leagueiq watch" > /dev/null
+    pgrep -f "leagueiq watch" > /dev/null
 }
 
 launch_leagueiq() {
-    osascript -e "tell application \"Terminal\" to do script \"cd '$REPO_DIR' && '$UV_BIN' run leagueiq both\""
+    osascript -e "tell application \"Terminal\" to do script \"cd '$REPO_DIR' && '$UV_BIN' run leagueiq watch\""
 }
 
 check_once() {
