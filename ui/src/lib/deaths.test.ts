@@ -271,12 +271,13 @@ describe("deathView", () => {
     ]);
   });
 
-  it("starts the path at minute 0 for a death in the first minutes", () => {
-    const view = deathView(death(1.5, BOT_LANE, 3), frames, participants, ME);
+  it("leaves the 0:00 fountain spot out of the path for an early death", () => {
+    const view = deathView(death(3.3, BOT_LANE, 3), frames, participants, ME);
 
     expect(view.path).toEqual([
-      { x: 0, y: 0 },
       { x: 100, y: 0 },
+      { x: 200, y: 0 },
+      { x: 300, y: 0 },
     ]);
   });
 });

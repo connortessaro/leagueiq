@@ -263,7 +263,7 @@ export function deathView(
 
   const path: Point[] = [];
   for (
-    let minute = Math.max(0, beforeMinute - PATH_MINUTES);
+    let minute = Math.max(1, beforeMinute - PATH_MINUTES);
     minute <= beforeMinute;
     minute += 1
   ) {
