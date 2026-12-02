@@ -97,18 +97,25 @@ export const SchemaDisplayPath = ({
 }: SchemaDisplayPathProps) => {
   const { path } = useContext(SchemaDisplayContext);
 
-  const highlightedPath = path.replaceAll(
-    /\{([^}]+)\}/g,
-    '<span class="text-blue-600 dark:text-blue-400">{$1}</span>'
-  );
+  const pathParts = path.split(/(\{[^}]+\})/g);
+  let offset = 0;
+  const highlightedPath = pathParts.map((part) => {
+    const key = `${offset}-${part}`;
+    offset += part.length;
+    if (part.startsWith("{") && part.endsWith("}")) {
+      return (
+        <span className="text-blue-600 dark:text-blue-400" key={key}>
+          {part}
+        </span>
+      );
+    }
+    return part;
+  });
 
   return (
-    <span
-      className={cn("font-mono text-sm", className)}
-      // oxlint-disable-next-line eslint-plugin-react(no-danger)
-      dangerouslySetInnerHTML={{ __html: String(children ?? highlightedPath) }}
-      {...props}
-    />
+    <span className={cn("font-mono text-sm", className)} {...props}>
+      {children ?? highlightedPath}
+    </span>
   );
 };
 
