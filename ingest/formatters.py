@@ -185,9 +185,9 @@ def format_participants(match: dict) -> list[dict]:
     ]
 
 
-def format_positions(timeline: dict) -> list[dict]:
+def format_participant_frames(timeline: dict) -> list[dict]:
     match_id = timeline["metadata"]["matchId"]
-    positions = []
+    rows = []
     minutes_seen = set()
     for frame in timeline["info"]["frames"]:
         minute = round(frame["timestamp"] / MINUTE_MS)
@@ -196,16 +196,75 @@ def format_positions(timeline: dict) -> list[dict]:
         minutes_seen.add(minute)
         for participant_id, participant_frame in frame["participantFrames"].items():
             position = participant_frame["position"]
-            positions.append(
+            stats = participant_frame.get("championStats", {})
+            rows.append(
                 {
                     "match_id": match_id,
                     "minute": minute,
                     "participant_id": int(participant_id),
                     "x": position["x"],
                     "y": position["y"],
+                    "current_gold": participant_frame.get("currentGold"),
+                    "level": participant_frame.get("level"),
+                    "health": stats.get("health"),
+                    "health_max": stats.get("healthMax"),
+                    "move_speed": stats.get("movementSpeed"),
+                    "jungle_cs": participant_frame.get("jungleMinionsKilled"),
                 }
             )
-    return positions
+    return rows
+
+
+def timeline_events(timeline: dict, event_type: str) -> list[dict]:
+    return [
+        event
+        for frame in timeline["info"]["frames"]
+        for event in frame["events"]
+        if event["type"] == event_type
+    ]
+
+
+def format_ward_events(timeline: dict) -> list[dict]:
+    match_id = timeline["metadata"]["matchId"]
+    return [
+        {
+            "match_id": match_id,
+            "timestamp": event["timestamp"],
+            "participant_id": event["creatorId"],
+            "ward_type": event.get("wardType"),
+        }
+        for event in timeline_events(timeline, "WARD_PLACED")
+    ]
+
+
+def format_item_purchases(timeline: dict) -> list[dict]:
+    match_id = timeline["metadata"]["matchId"]
+    return [
+        {
+            "match_id": match_id,
+            "timestamp": event["timestamp"],
+            "participant_id": event["participantId"],
+            "item_id": event["itemId"],
+        }
+        for event in timeline_events(timeline, "ITEM_PURCHASED")
+    ]
+
+
+def format_towers_destroyed(timeline: dict) -> list[dict]:
+    match_id = timeline["metadata"]["matchId"]
+    return [
+        {
+            "match_id": match_id,
+            "timestamp": event["timestamp"],
+            "team_id": event["teamId"],
+            "lane": event["laneType"],
+            "tower_type": event["towerType"],
+            "x": event["position"]["x"],
+            "y": event["position"]["y"],
+        }
+        for event in timeline_events(timeline, "BUILDING_KILL")
+        if event.get("buildingType") == "TOWER_BUILDING"
+    ]
 
 
 def format_champion_kills(timeline: dict) -> list[dict]:
@@ -220,7 +279,5 @@ def format_champion_kills(timeline: dict) -> list[dict]:
             "x": event["position"]["x"],
             "y": event["position"]["y"],
         }
-        for frame in timeline["info"]["frames"]
-        for event in frame["events"]
-        if event["type"] == "CHAMPION_KILL"
+        for event in timeline_events(timeline, "CHAMPION_KILL")
     ]
