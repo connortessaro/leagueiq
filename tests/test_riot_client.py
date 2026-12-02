@@ -1,14 +1,20 @@
 import pytest
 
 import ingest.riot_client as riot_client
-from ingest.riot_client import RiotError, RiotKeyRejected, RiotNotFound
+from ingest.riot_client import (
+    RiotError,
+    RiotKeyRejected,
+    RiotNotFound,
+    RiotRateLimited,
+)
 
 
 class FakeResponse:
-    def __init__(self, status_code, body=None):
+    def __init__(self, status_code, body=None, headers=None):
         self.status_code = status_code
         self.body = body or {}
         self.text = str(self.body)
+        self.headers = headers or {}
 
     def json(self):
         return self.body
@@ -51,3 +57,45 @@ def test_ok_response_returns_body_and_sets_a_timeout(monkeypatch):
     )
     assert riot_client.fetch_puuid("Me", "1103") == "riot-puuid"
     assert requests_seen[0]["timeout"] == 10
+
+
+def answer_requests_in_order(monkeypatch, responses):
+    remaining = list(responses)
+    slept = []
+
+    def fake_get(url, headers=None, timeout=None):
+        return remaining.pop(0) if len(remaining) > 1 else remaining[0]
+
+    monkeypatch.setattr(riot_client.requests, "get", fake_get)
+    monkeypatch.setattr(riot_client.time, "sleep", slept.append)
+    return slept
+
+
+def test_rate_limit_waits_as_long_as_riot_says_then_retries(monkeypatch):
+    slept = answer_requests_in_order(
+        monkeypatch,
+        [
+            FakeResponse(429, headers={"Retry-After": "7"}),
+            FakeResponse(200, {"puuid": "riot-puuid"}),
+        ],
+    )
+    assert riot_client.fetch_puuid("Me", "1103") == "riot-puuid"
+    assert slept == [7]
+
+
+def test_rate_limit_without_a_wait_time_waits_the_default(monkeypatch):
+    slept = answer_requests_in_order(
+        monkeypatch,
+        [FakeResponse(429), FakeResponse(200, {"puuid": "riot-puuid"})],
+    )
+    riot_client.fetch_puuid("Me", "1103")
+    assert slept == [riot_client.DEFAULT_RETRY_SECONDS]
+
+
+def test_rate_limit_that_never_clears_gives_up(monkeypatch):
+    slept = answer_requests_in_order(
+        monkeypatch, [FakeResponse(429, headers={"Retry-After": "1"})]
+    )
+    with pytest.raises(RiotRateLimited):
+        riot_client.fetch_match("NA1_1")
+    assert len(slept) == riot_client.RATE_LIMIT_RETRIES
