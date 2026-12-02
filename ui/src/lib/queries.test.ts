@@ -130,11 +130,11 @@ function createDatabase() {
     `INSERT INTO capture_marks (session_key, bucket, puuid, game_time, level, cs, gold, kills,
        deaths, assists, opponent_gold, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  const session = RIOT_START + 28_334;
+  const session = String(RIOT_START + 28_334);
   mark.run(session, 0, "local:me#1", 5, 1, 0, null, 0, 0, 0, null, 1);
   mark.run(session, 1, "local:me#1", 35, 1, 0, null, 0, 1, 0, null, 1);
   mark.run(
-    RIOT_START - 86_400_000 + 10_000_000,
+    String(RIOT_START - 86_400_000 + 10_000_000),
     0,
     "local:me#1",
     5,
