@@ -174,9 +174,91 @@ export default async function OverviewPage() {
     <div className={PAGE}>
       <h1 className="sr-only">Overview</h1>
       <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-start-3 lg:row-start-1 lg:self-start">
+          <CardHeader className="grid-cols-[1fr_auto]">
+            <CardTitle>
+              <h2>Drill for next game</h2>
+            </CardTitle>
+            {drill && <Badge variant="open">Open</Badge>}
+          </CardHeader>
+          {drill ? (
+            <CardContent className="flex flex-1 flex-col gap-3">
+              <p className="text-lg font-semibold text-balance">
+                {drill.rule_name}
+              </p>
+              <p className="max-w-prose text-base text-pretty text-muted-foreground">
+                {drill.text}
+              </p>
+              {drillGoal && (
+                <div className="rounded-lg bg-muted p-3">
+                  <h3 className="text-xs text-muted-foreground">
+                    To pass next game
+                  </h3>
+                  <p className="mt-1">
+                    <span className="font-semibold">{drillGoal.goalText}</span>{" "}
+                    {drillGoal.label.toLowerCase()}
+                  </p>
+                  {drillMeasure ? (
+                    <>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Last game{" "}
+                        <span className="text-foreground tabular-nums">
+                          {drillMeasure.goal.format(drillMeasure.value)}
+                        </span>
+                        , {goalWord(drillMeasure.goal, drillMeasure.value)}
+                      </p>
+                      <div className="mt-3">
+                        <Meter
+                          goal={drillMeasure.goal}
+                          value={drillMeasure.value}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Last game did not record it.
+                    </p>
+                  )}
+                </div>
+              )}
+              <div className="mt-auto flex flex-col gap-1 pt-1 text-sm text-muted-foreground">
+                {drill.created_at !== null && (
+                  <p>
+                    Set{" "}
+                    <time
+                      dateTime={new Date(drill.created_at * 1000).toISOString()}
+                    >
+                      {relativeText(drill.created_at * 1000, now)}
+                    </time>
+                  </p>
+                )}
+                <GameLink
+                  prefix="Set in"
+                  matchId={drill.match_id}
+                  champion={drill.source_champion}
+                  win={drill.source_win}
+                  date={drill.source_date}
+                />
+              </div>
+            </CardContent>
+          ) : (
+            <CardContent>
+              <p className="text-muted-foreground">
+                No open drill. The coach sets one after your next reviewed game.
+              </p>
+              <Link
+                href="/drills"
+                className="mt-2 inline-flex min-h-6 items-center text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+              >
+                Drill history
+              </Link>
+            </CardContent>
+          )}
+        </Card>
+
         <section
           aria-labelledby="last-game"
-          className="@container/hero rounded-xl border bg-card p-4 sm:p-6 lg:col-span-2"
+          className="@container/hero rounded-xl border bg-card p-4 sm:p-6 lg:col-span-2 lg:col-start-1 lg:row-start-1"
         >
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <h2 id="last-game" className="text-sm font-medium">
@@ -278,88 +360,6 @@ export default async function OverviewPage() {
             </div>
           )}
         </section>
-
-        <Card>
-          <CardHeader className="grid-cols-[1fr_auto]">
-            <CardTitle>
-              <h2>Drill for next game</h2>
-            </CardTitle>
-            {drill && <Badge variant="open">Open</Badge>}
-          </CardHeader>
-          {drill ? (
-            <CardContent className="flex flex-1 flex-col gap-3">
-              <p className="text-lg font-semibold text-balance">
-                {drill.rule_name}
-              </p>
-              <p className="max-w-prose text-base text-pretty text-muted-foreground">
-                {drill.text}
-              </p>
-              {drillGoal && (
-                <div className="rounded-lg bg-muted p-3">
-                  <h3 className="text-xs text-muted-foreground">
-                    To pass next game
-                  </h3>
-                  <p className="mt-1">
-                    <span className="font-semibold">{drillGoal.goalText}</span>{" "}
-                    {drillGoal.label.toLowerCase()}
-                  </p>
-                  {drillMeasure ? (
-                    <>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Last game{" "}
-                        <span className="text-foreground tabular-nums">
-                          {drillMeasure.goal.format(drillMeasure.value)}
-                        </span>
-                        , {goalWord(drillMeasure.goal, drillMeasure.value)}
-                      </p>
-                      <div className="mt-3">
-                        <Meter
-                          goal={drillMeasure.goal}
-                          value={drillMeasure.value}
-                        />
-                      </div>
-                    </>
-                  ) : (
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Last game did not record it.
-                    </p>
-                  )}
-                </div>
-              )}
-              <div className="mt-auto flex flex-col gap-1 pt-1 text-sm text-muted-foreground">
-                {drill.created_at !== null && (
-                  <p>
-                    Set{" "}
-                    <time
-                      dateTime={new Date(drill.created_at * 1000).toISOString()}
-                    >
-                      {relativeText(drill.created_at * 1000, now)}
-                    </time>
-                  </p>
-                )}
-                <GameLink
-                  prefix="Set in"
-                  matchId={drill.match_id}
-                  champion={drill.source_champion}
-                  win={drill.source_win}
-                  date={drill.source_date}
-                />
-              </div>
-            </CardContent>
-          ) : (
-            <CardContent>
-              <p className="text-muted-foreground">
-                No open drill. The coach sets one after your next reviewed game.
-              </p>
-              <Link
-                href="/drills"
-                className="mt-2 inline-flex min-h-6 items-center text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
-              >
-                Drill history
-              </Link>
-            </CardContent>
-          )}
-        </Card>
 
         <Card className="lg:col-span-2">
           <CardHeader>
