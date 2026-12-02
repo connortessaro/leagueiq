@@ -99,10 +99,10 @@ export const SchemaDisplayPath = ({
 
   const pathParts = path.split(/(\{[^}]+\})/g);
   let offset = 0;
-  const highlightedPath = pathParts.map((part) => {
+  const highlightedPath = pathParts.map((part, index) => {
     const key = `${offset}-${part}`;
     offset += part.length;
-    if (part.startsWith("{") && part.endsWith("}")) {
+    if (index % 2 === 1) {
       return (
         <span className="text-blue-600 dark:text-blue-400" key={key}>
           {part}

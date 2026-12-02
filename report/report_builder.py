@@ -18,6 +18,7 @@ def build_match_report(rules: list[RuleType], isWin: bool) -> str:
         "Economy": [],
         "Objectives": [],
         "Combat": [],
+        "Survival": [],
         "Vision": [],
         "Other": [],
     }
@@ -72,6 +73,8 @@ def categorize_rule(rule_name: str) -> str:
         return "Combat"
     if "vision" in name:
         return "Vision"
+    if "deaths" in name:
+        return "Survival"
 
     return "Other"
 

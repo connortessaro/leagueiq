@@ -47,7 +47,6 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
         formatted_match.update(checkpoints)
 
     db.insert_match(formatted_match)
-    merge_live_duplicates()
 
     participant_id = get_participant_id(match, puuid)
     if participant_id is None:
@@ -58,6 +57,7 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
     for event in events:
         db.insert_event(event)
 
+    merge_live_duplicates()
     return True
 
 

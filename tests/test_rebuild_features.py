@@ -86,10 +86,39 @@ def test_rebuild_all_matches_covers_every_match_and_account(tmp_path):
     db.insert_match(match_row("NA1_1", "p1"))
     db.insert_match(match_row("LIVE_5", "local:me#1"))
 
-    results = rebuild_all_matches()
+    results, failures = rebuild_all_matches()
     rebuilt_ids = {match_id for match_id, _, _ in results}
     live_features = feature_rows("LIVE_5", "local:me#1")
     db.close_connection()
 
     assert rebuilt_ids == {"NA1_1", "LIVE_5"}
+    assert failures == []
     assert live_features
+
+
+
+def test_one_failing_match_does_not_stop_the_rest_or_lose_its_features(tmp_path):
+    open_database(tmp_path)
+    db.insert_match(match_row("NA1_OLDER", "p1", match_date=1_000))
+    db.insert_match(
+        match_row("LIVE_BAD", "p1", match_date=2_000, lane_minions_killed=None)
+    )
+    db.insert_match(match_row("NA1_NEWER", "p1", match_date=3_000))
+    db.insert_feature(
+        {
+            "match_id": "LIVE_BAD",
+            "puuid": "p1",
+            "feature_name": "cs_total",
+            "feature_value": 7,
+        }
+    )
+
+    results, failures = rebuild_all_matches()
+    kept = feature_rows("LIVE_BAD", "p1")
+    older = feature_rows("NA1_OLDER", "p1")
+    db.close_connection()
+
+    assert [match_id for match_id, _ in failures] == ["LIVE_BAD"]
+    assert {match_id for match_id, _, _ in results} == {"NA1_OLDER", "NA1_NEWER"}
+    assert kept == [("cs_total", 7)]
+    assert older

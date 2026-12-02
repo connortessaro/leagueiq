@@ -396,8 +396,10 @@ def get_match_rules(match_id: str, puuid: str) -> list[dict]:
 @locked
 def get_live_matches() -> list[dict]:
     _cur().execute(
-        "SELECT match_id, puuid, champion_name, match_date FROM matches "
-        "WHERE substr(match_id, 1, 5) = 'LIVE_'"
+        "SELECT m.match_id, m.puuid, m.champion_name, m.match_date, "
+        "a.riot_id, a.tag_line FROM matches m "
+        "LEFT JOIN accounts a ON a.puuid = m.puuid "
+        "WHERE substr(m.match_id, 1, 5) = 'LIVE_'"
     )
     columns = [column[0] for column in _cur().description]
     return [dict(zip(columns, row)) for row in _cur().fetchall()]
@@ -406,8 +408,10 @@ def get_live_matches() -> list[dict]:
 @locked
 def get_riot_matches() -> list[dict]:
     _cur().execute(
-        "SELECT match_id, puuid, champion_name, match_date, game_duration FROM matches "
-        "WHERE substr(match_id, 1, 5) != 'LIVE_'"
+        "SELECT m.match_id, m.puuid, m.champion_name, m.match_date, "
+        "m.game_duration, a.riot_id, a.tag_line FROM matches m "
+        "LEFT JOIN accounts a ON a.puuid = m.puuid "
+        "WHERE substr(m.match_id, 1, 5) != 'LIVE_'"
     )
     columns = [column[0] for column in _cur().description]
     return [dict(zip(columns, row)) for row in _cur().fetchall()]
