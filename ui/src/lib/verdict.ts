@@ -2,7 +2,10 @@ import { PATTERN_ORDER, PATTERNS, type PatternId } from "@/lib/deaths";
 
 export const VERDICT_GAMES = 10;
 
-export type GameDeaths = { matchId: string; patterns: PatternId[] };
+export type GameDeaths = {
+  matchId: string;
+  counts: Record<PatternId, number>;
+};
 
 export type Verdict = {
   pattern: PatternId;
@@ -14,25 +17,29 @@ export type Verdict = {
   lastGameMatching: number;
 };
 
+function deathsIn(counts: Record<PatternId, number>): number {
+  return PATTERN_ORDER.reduce((sum, pattern) => sum + counts[pattern], 0);
+}
+
 export function pickVerdict(newestFirst: GameDeaths[]): Verdict | null {
-  const all = newestFirst.flatMap((game) => game.patterns);
-  if (all.length === 0) return null;
-  const counts = PATTERN_ORDER.map((pattern) => ({
+  const totals = PATTERN_ORDER.map((pattern) => ({
     pattern,
-    count: all.filter((p) => p === pattern).length,
+    count: newestFirst.reduce((sum, game) => sum + game.counts[pattern], 0),
   }));
-  const top = counts.reduce((best, entry) =>
+  const totalDeaths = totals.reduce((sum, entry) => sum + entry.count, 0);
+  if (totalDeaths === 0) return null;
+  const top = totals.reduce((best, entry) =>
     entry.count > best.count ? entry : best,
   );
   const last = newestFirst[0];
   return {
     pattern: top.pattern,
     deaths: top.count,
-    totalDeaths: all.length,
+    totalDeaths,
     games: newestFirst.length,
     lastGameMatchId: last.matchId,
-    lastGameDeaths: last.patterns.length,
-    lastGameMatching: last.patterns.filter((p) => p === top.pattern).length,
+    lastGameDeaths: deathsIn(last.counts),
+    lastGameMatching: last.counts[top.pattern],
   };
 }
 

@@ -1,5 +1,5 @@
 import storage.db as db
-from rules.registry import FAMILIES_BY_FEATURE
+from rules.registry import FAMILIES_BY_FEATURE, TIMELINE_FAMILIES
 from rules.types import RuleType
 
 LEVEL_6_XP = 2400
@@ -24,7 +24,17 @@ def rules_for_features(features: list[dict]) -> list[RuleType]:
     curr_rules += damage_rules
     vision_rules = vision_check(features)
     curr_rules += vision_rules
+    curr_rules += timeline_check(features)
     return curr_rules
+
+
+def timeline_check(features: list[dict]) -> list[RuleType]:
+    timeline_families = {family.feature_name: family for family in TIMELINE_FAMILIES}
+    return [
+        timeline_families[feature["feature_name"]].score(feature["feature_value"])
+        for feature in features
+        if feature["feature_name"] in timeline_families
+    ]
 
 
 def early_game_check(features: list[dict]) -> list[RuleType]:

@@ -762,6 +762,52 @@ def get_recent_match_ids(limit: int = 10) -> list[tuple[str, str]]:
     return [(row[0], row[1]) for row in _cur().fetchall()]
 
 
+@locked
+def get_recent_riot_match_ids_with_feature(
+    puuid: str, feature_name: str, limit: int
+) -> list[str]:
+    _cur().execute(
+        """
+        SELECT m.match_id FROM matches m
+        WHERE m.puuid = ? AND substr(m.match_id, 1, 5) != 'LIVE_'
+          AND EXISTS (
+            SELECT 1 FROM features f
+            WHERE f.match_id = m.match_id AND f.puuid = m.puuid AND f.feature_name = ?
+          )
+        ORDER BY m.match_date DESC LIMIT ?
+        """,
+        (puuid, feature_name, limit),
+    )
+    return [row[0] for row in _cur().fetchall()]
+
+
+@locked
+def get_recent_lanes(puuid: str, limit: int) -> list[str]:
+    _cur().execute(
+        """
+        SELECT p.team_position FROM matches m
+        JOIN match_participants p ON p.match_id = m.match_id AND p.puuid = m.puuid
+        WHERE m.puuid = ? AND p.team_position IS NOT NULL AND p.team_position != ''
+        ORDER BY m.match_date DESC LIMIT ?
+        """,
+        (puuid, limit),
+    )
+    return [row[0] for row in _cur().fetchall()]
+
+
+@locked
+def get_lane(match_id: str, puuid: str) -> str | None:
+    _cur().execute(
+        """
+        SELECT team_position FROM match_participants
+        WHERE match_id = ? AND puuid = ? AND team_position != ''
+        """,
+        (match_id, puuid),
+    )
+    row = _cur().fetchone()
+    return row[0] if row else None
+
+
 DATA_TABLES = (
     "accounts",
     "events",

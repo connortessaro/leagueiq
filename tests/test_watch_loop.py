@@ -124,7 +124,14 @@ class ReviewRecorder:
         self.match_summaries: list[dict] = []
 
     def generate_review(
-        self, match_summary, rules, previous_focus, previous_outcome, coach_lines=None
+        self,
+        match_summary,
+        rules,
+        previous_focus,
+        previous_outcome,
+        coach_lines=None,
+        main_problem=None,
+        next_drill=None,
     ):
         self.match_summaries.append(match_summary)
         return {

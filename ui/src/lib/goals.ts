@@ -1,3 +1,10 @@
+import {
+  PATTERN_FEATURES,
+  PATTERN_ORDER,
+  PATTERNS,
+  type PatternId,
+  TEAMMATE_NEAR_SHARE,
+} from "@/lib/deaths";
 import { percentText, signedNumber, wholeNumber } from "@/lib/format";
 
 export type Features = Record<string, number>;
@@ -16,6 +23,11 @@ export type RankableRule = { rule_name: string; severity: number };
 export type Measure = { goal: PassGoal; value: number };
 
 export type MeterPositions = { fillPercent: number; goalPercent: number };
+
+function patternRuleNames(pattern: PatternId): string[] {
+  const name = PATTERNS[pattern].name;
+  return [`${name}: no deaths`, `${name}: 1 death`, `${name}: 2+ deaths`];
+}
 
 const RULE_GROUPS: Record<string, string[]> = {
   level_at_10: [
@@ -76,7 +88,38 @@ const RULE_GROUPS: Record<string, string[]> = {
     "Below Average Damage Output",
     "Low Damage Output",
   ],
+  ...Object.fromEntries(
+    PATTERN_ORDER.map((pattern) => [
+      PATTERN_FEATURES[pattern],
+      patternRuleNames(pattern),
+    ]),
+  ),
+  [TEAMMATE_NEAR_SHARE]: [
+    "Stays near your team",
+    "Sometimes away from your team",
+    "Often away from your team",
+  ],
 };
+
+const PATTERN_GOAL_LABELS: Record<PatternId, string> = {
+  lane: "Lane deaths",
+  alone: "Deaths caught alone",
+  outnumbered: "Deaths outnumbered",
+  teamfight: "Teamfight deaths",
+  even: "Even fights lost",
+};
+
+function patternDeathGoal(pattern: PatternId): PassGoal {
+  const label = PATTERN_GOAL_LABELS[pattern];
+  return {
+    label,
+    goalText: "1 or fewer",
+    goal: 2,
+    higherIsBetter: false,
+    format: wholeNumber,
+    valueText: (value) => `${wholeNumber(value)} ${label.toLowerCase()}`,
+  };
+}
 
 const oneDecimal = (value: number) => value.toFixed(1);
 const twoDecimals = (value: number) => value.toFixed(2);
@@ -198,6 +241,21 @@ export const PASS_GOALS: Record<string, PassGoal> = {
     higherIsBetter: true,
     format: wholeNumber,
     valueText: (value) => `level ${wholeNumber(value)} at 10 minutes`,
+  },
+  ...Object.fromEntries(
+    PATTERN_ORDER.map((pattern) => [
+      PATTERN_FEATURES[pattern],
+      patternDeathGoal(pattern),
+    ]),
+  ),
+  [TEAMMATE_NEAR_SHARE]: {
+    label: "Minutes near a teammate after 14:00",
+    goalText: "65% or more",
+    goal: 0.65,
+    higherIsBetter: true,
+    format: percentText,
+    valueText: (value) =>
+      `${percentText(value)} of minutes near a teammate after 14:00`,
   },
 };
 

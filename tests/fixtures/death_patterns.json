@@ -1,0 +1,4067 @@
+{
+ "patterns": {
+  "order": [
+   "lane",
+   "alone",
+   "outnumbered",
+   "teamfight",
+   "even"
+  ],
+  "features": {
+   "lane": "lane_deaths",
+   "alone": "caught_alone_deaths",
+   "outnumbered": "outnumbered_deaths",
+   "teamfight": "teamfight_deaths",
+   "even": "even_fight_deaths"
+  },
+  "names": {
+   "lane": "Lane death",
+   "alone": "Caught alone",
+   "outnumbered": "Outnumbered",
+   "teamfight": "Teamfight",
+   "even": "Lost an even fight"
+  },
+  "rules": {
+   "lane": "Respect the enemy's level and summoner spells. Trade when they use cooldowns.",
+   "alone": "Stay within reach of a teammate unless you can see where the enemy jungler is.",
+   "outnumbered": "Back off when you can see fewer allies than enemies.",
+   "teamfight": "Stay behind your frontline and hit the closest target.",
+   "even": "Take even fights only when you are ahead in items or levels, or their key spell is down."
+  }
+ },
+ "ruleGroups": {
+  "lane_deaths": [
+   "Lane death: no deaths",
+   "Lane death: 1 death",
+   "Lane death: 2+ deaths"
+  ],
+  "caught_alone_deaths": [
+   "Caught alone: no deaths",
+   "Caught alone: 1 death",
+   "Caught alone: 2+ deaths"
+  ],
+  "outnumbered_deaths": [
+   "Outnumbered: no deaths",
+   "Outnumbered: 1 death",
+   "Outnumbered: 2+ deaths"
+  ],
+  "teamfight_deaths": [
+   "Teamfight: no deaths",
+   "Teamfight: 1 death",
+   "Teamfight: 2+ deaths"
+  ],
+  "even_fight_deaths": [
+   "Lost an even fight: no deaths",
+   "Lost an even fight: 1 death",
+   "Lost an even fight: 2+ deaths"
+  ],
+  "teammate_near_share": [
+   "Stays near your team",
+   "Sometimes away from your team",
+   "Often away from your team"
+  ]
+ },
+ "deathCases": [
+  {
+   "name": "caught alone with the nearest ally 3000 units away",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 10516,
+      "y": 4605
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 10516,
+      "y": 4605
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1323000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "an ally exactly 2000 units away counts as nearby",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 11516,
+      "y": 4605
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 11516,
+      "y": 4605
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1320000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "even",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "an ally 2001 units away does not count as nearby",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 11515,
+      "y": 4605
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 11515,
+      "y": 4605
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1320000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "lane death just before 14:00 with 2 enemies",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 839400,
+    "killerId": 1,
+    "victimId": 9,
+    "assistingIds": [
+     5
+    ],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "lane",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "no lane death at exactly 14:00",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 840000,
+    "killerId": 1,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "a jungle death before 14:00 is not a lane death",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 480000,
+    "killerId": 2,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 9800,
+     "y": 3500
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "bot side jungle"
+   }
+  },
+  {
+   "name": "2 enemies on you with no teammate near is outnumbered",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 10516,
+      "y": 4605
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 10516,
+      "y": 4605
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1320000,
+    "killerId": 1,
+    "victimId": 9,
+    "assistingIds": [
+     2
+    ],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "outnumbered",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "a lane gank by 3 enemies with one ally near is outnumbered",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 13116,
+      "y": 4605
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 13116,
+      "y": 4605
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 480000,
+    "killerId": 1,
+    "victimId": 9,
+    "assistingIds": [
+     2,
+     5
+    ],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "outnumbered",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "2 enemies against you and one ally is an even fight",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 13116,
+      "y": 4605
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 13116,
+      "y": 4605
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1200000,
+    "killerId": 1,
+    "victimId": 9,
+    "assistingIds": [
+     2
+    ],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "even",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "2 allies near and 3 enemies is a teamfight",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 12616,
+      "y": 4605
+     },
+     "10": {
+      "x": 13116,
+      "y": 4605
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 12616,
+      "y": 4605
+     },
+     "10": {
+      "x": 13116,
+      "y": 4605
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1500000,
+    "killerId": 1,
+    "victimId": 9,
+    "assistingIds": [
+     2,
+     5
+    ],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "teamfight",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "2 allies near and 4 enemies is outnumbered",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 12616,
+      "y": 4605
+     },
+     "10": {
+      "x": 13116,
+      "y": 4605
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 12616,
+      "y": 4605
+     },
+     "10": {
+      "x": 13116,
+      "y": 4605
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1500000,
+    "killerId": 1,
+    "victimId": 9,
+    "assistingIds": [
+     2,
+     4,
+     5
+    ],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "outnumbered",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "a minion or tower kill involves no enemy champion",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1200000,
+    "killerId": 0,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "even",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "positions between minute marks follow a straight line",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 5800,
+      "y": 3500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 9800,
+      "y": 3500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 45000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 9800,
+     "y": 3500
+    }
+   },
+   "expected": {
+    "pattern": "even",
+    "region": "bot side jungle"
+   }
+  },
+  {
+   "name": "a player missing from the frame is not counted",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1200000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 13516,
+     "y": 4605
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "bot lane"
+   }
+  },
+  {
+   "name": "death in mid lane",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1800000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 7400,
+     "y": 7400
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "mid lane"
+   }
+  },
+  {
+   "name": "death in the river",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1800000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 4500,
+     "y": 10300
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "river"
+   }
+  },
+  {
+   "name": "death in top lane",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1800000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 1500,
+     "y": 9000
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "top lane"
+   }
+  },
+  {
+   "name": "death in the top side jungle",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1800000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 3500,
+     "y": 7500
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "top side jungle"
+   }
+  },
+  {
+   "name": "death in the blue base",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1800000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 400,
+     "y": 400
+    }
+   },
+   "expected": {
+    "pattern": "alone",
+    "region": "blue base"
+   }
+  },
+  {
+   "name": "death in the red base with allies standing there",
+   "participants": [
+    {
+     "participantId": 1,
+     "teamId": 100,
+     "championName": "Enemy1",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 2,
+     "teamId": 100,
+     "championName": "Enemy2",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 3,
+     "teamId": 100,
+     "championName": "Enemy3",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 4,
+     "teamId": 100,
+     "championName": "Enemy4",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 5,
+     "teamId": 100,
+     "championName": "Enemy5",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 6,
+     "teamId": 200,
+     "championName": "Ally6",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 7,
+     "teamId": 200,
+     "championName": "Ally7",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 8,
+     "teamId": 200,
+     "championName": "Ally8",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 10,
+     "teamId": 200,
+     "championName": "Ally10",
+     "teamPosition": ""
+    },
+    {
+     "participantId": 9,
+     "teamId": 200,
+     "championName": "Jhin",
+     "teamPosition": ""
+    }
+   ],
+   "frames": [
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    },
+    {
+     "1": {
+      "x": 14500,
+      "y": 14500
+     },
+     "2": {
+      "x": 14500,
+      "y": 14500
+     },
+     "3": {
+      "x": 14500,
+      "y": 14500
+     },
+     "4": {
+      "x": 14500,
+      "y": 14500
+     },
+     "5": {
+      "x": 14500,
+      "y": 14500
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "7": {
+      "x": 14500,
+      "y": 14500
+     },
+     "8": {
+      "x": 14500,
+      "y": 14500
+     },
+     "10": {
+      "x": 14500,
+      "y": 14500
+     },
+     "9": {
+      "x": 14500,
+      "y": 14500
+     }
+    }
+   ],
+   "kill": {
+    "timestamp": 1800000,
+    "killerId": 3,
+    "victimId": 9,
+    "assistingIds": [],
+    "position": {
+     "x": 14589,
+     "y": 14454
+    }
+   },
+   "expected": {
+    "pattern": "even",
+    "region": "red base"
+   }
+  }
+ ],
+ "habitCases": [
+  {
+   "name": "share of minutes from 14:00 with a teammate within 2000 units",
+   "frames": [
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 11516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13416,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    }
+   ],
+   "me": 9,
+   "team": [
+    6
+   ],
+   "fromMinute": 14,
+   "expected": 0.6666666666666666
+  },
+  {
+   "name": "enemies standing next to you do not count",
+   "frames": [
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 14500,
+      "y": 14500
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    }
+   ],
+   "me": 9,
+   "team": [
+    6
+   ],
+   "fromMinute": 14,
+   "expected": 0
+  },
+  {
+   "name": "no share when the game ended before 14:00",
+   "frames": [
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    },
+    {
+     "9": {
+      "x": 13516,
+      "y": 4605
+     },
+     "6": {
+      "x": 13516,
+      "y": 4605
+     },
+     "1": {
+      "x": 13516,
+      "y": 4605
+     }
+    }
+   ],
+   "me": 9,
+   "team": [
+    6
+   ],
+   "fromMinute": 14,
+   "expected": null
+  }
+ ]
+}

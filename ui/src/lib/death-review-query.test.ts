@@ -97,6 +97,24 @@ function createDatabase() {
     )
     .run("NA1_NEW", 700_000, 200, "BOT_LANE", "OUTER_TURRET", 13861, 4516);
   database.close();
+  storeTimelineFeaturesFromPython(["NA1_NEW", "NA1_OLD", "NA1_FEW"]);
+}
+
+function storeTimelineFeaturesFromPython(matchIds: string[]) {
+  const script = [
+    "import storage.db as db",
+    "from features.feature_builder import timeline_features",
+    `db.open_connection(${JSON.stringify(dbPath)})`,
+    `for match_id in ${JSON.stringify(matchIds)}:`,
+    `    features = timeline_features(match_id, ${JSON.stringify(PUUID)})`,
+    `    db.replace_features_and_rules(match_id, ${JSON.stringify(PUUID)}, features, [])`,
+    "db.close_connection()",
+  ].join("\n");
+  execFileSync(
+    "uv",
+    ["run", "--project", repoRoot, "python", "-c", script],
+    { cwd: repoRoot, stdio: "pipe" },
+  );
 }
 
 beforeAll(() => {
@@ -256,5 +274,28 @@ describe("currentVerdict", () => {
     expect(verdict?.totalDeaths).toBe(2);
     expect(verdict?.lastGameMatchId).toBe("NA1_NEW");
     expect(verdict?.games).toBe(3);
+  });
+
+  it("counts the same deaths as the death review draws from the timelines", async () => {
+    const { currentVerdict, matchTimeline } = await import("./queries");
+    const { deathView } = await import("./deaths");
+    const { pickVerdict } = await import("./verdict");
+    const newestFirst = ["NA1_NEW", "NA1_OLD", "NA1_FEW"].map((matchId) => {
+      const timeline = matchTimeline(matchId)?.timeline;
+      if (!timeline) throw new Error(`no timeline for ${matchId}`);
+      const counts = { lane: 0, alone: 0, outnumbered: 0, teamfight: 0, even: 0 };
+      for (const death of timeline.deaths) {
+        const { pattern } = deathView(
+          death,
+          timeline.frames,
+          timeline.participants,
+          timeline.me,
+        ).diagnosis;
+        counts[pattern] += 1;
+      }
+      return { matchId, counts };
+    });
+
+    expect(currentVerdict()).toEqual(pickVerdict(newestFirst));
   });
 });

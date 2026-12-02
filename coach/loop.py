@@ -1,12 +1,15 @@
 import time
 
-from coach.focus import ACCOMPLISHED, FocusItem, evaluate_focus
+from coach.focus import ACCOMPLISHED, UNKNOWN, FocusItem, evaluate_focus, is_off_role
+from coach.main_problem import main_problem, main_problem_drill
 from coach.review import generate_review
 from features.feature_builder import build_features
 from report.report_builder import build_match_report
 from rules.rules_engine import evaluate_rules
 from rules.types import RuleType
 import storage.db as db
+
+ROLE_HISTORY_GAMES = 20
 
 
 def process_finished_match(
@@ -38,12 +41,18 @@ def process_finished_match(
             text=previous_row["text"],
             status=previous_row["status"],
         )
-        previous_outcome = evaluate_focus(
-            rules, previous_focus, measured_features(match_id, match_row["puuid"])
-        )
+        if played_off_role(match_summary):
+            previous_outcome = UNKNOWN
+            notify(f"Last focus '{previous_focus.rule_name}': not graded, off-role game")
+        else:
+            previous_outcome = evaluate_focus(
+                rules, previous_focus, measured_features(match_id, match_row["puuid"])
+            )
+            notify(f"Last focus '{previous_focus.rule_name}': {previous_outcome}")
         db.update_focus_item_status(previous_row["id"], previous_outcome, match_id)
-        notify(f"Last focus '{previous_focus.rule_name}': {previous_outcome}")
 
+    problem = main_problem(match_row["puuid"])
+    main_problem_drill_this_game = main_problem_drill(problem, rules)
     try:
         review = generate_review(
             match_summary,
@@ -51,12 +60,14 @@ def process_finished_match(
             previous_focus,
             previous_outcome,
             coach_lines=coach_lines,
+            main_problem=problem,
+            next_drill=main_problem_drill_this_game,
         )
     except Exception:
         keep_watching_unfinished_drill(previous_focus, previous_outcome, match_id)
         raise
 
-    new_drill = review["focus"]
+    new_drill = main_problem_drill_this_game or review["focus"]
     if new_drill is not None:
         open_drill(match_id, new_drill["rule_name"], new_drill["text"])
     else:
@@ -79,6 +90,12 @@ def process_finished_match(
         "focus": new_drill,
         "previous_outcome": previous_outcome,
     }
+
+
+def played_off_role(match_summary: dict) -> bool:
+    puuid = match_summary["puuid"]
+    recent_lanes = db.get_recent_lanes(puuid, ROLE_HISTORY_GAMES)
+    return is_off_role(db.get_lane(match_summary["match_id"], puuid), recent_lanes)
 
 
 def measured_features(match_id: str, puuid: str) -> set[str]:
