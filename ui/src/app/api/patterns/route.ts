@@ -1,6 +1,9 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateText } from "ai";
+import { PATTERNS } from "@/lib/deaths";
 import { repeatedRules } from "@/lib/patterns";
+import { currentVerdict } from "@/lib/queries";
+import { verdictText } from "@/lib/verdict";
 
 export const maxDuration = 60;
 
@@ -17,7 +20,8 @@ export async function GET(request: Request) {
     return Response.json({ summary: null, rules });
   }
 
-  const key = signature(rules);
+  const verdict = currentVerdict();
+  const key = `${signature(rules)}|${verdict ? verdictText(verdict) : ""}`;
   if (cached && cached.at > Date.now() - TTL_MS && cached.key === key) {
     return Response.json({ summary: cached.text, rules, cached: true });
   }
@@ -31,11 +35,22 @@ export async function GET(request: Request) {
     "You are a League of Legends coach. You analyzed the player's recent games.",
     "These analysis-engine findings repeated across games:",
     ...rules.map(
-      (r) => `- ${r.rule_name} (fired in ${r.games} games, severity ${r.severity})`,
+      (r) =>
+        `- ${r.rule_name} (fired in ${r.games} games, severity ${r.severity})`,
     ),
     "",
-    "Write ONE short paragraph (3-5 sentences): name the strongest pattern,",
-    "why it keeps happening, and one concrete thing to change next game.",
+    ...(verdict
+      ? [
+          "",
+          `The player's main problem, from how they died, is ${verdictText(verdict)}`,
+          `The rule for it: ${PATTERNS[verdict.pattern].rule}`,
+          "Treat that as the main problem. Do not name a different one.",
+        ]
+      : []),
+    "",
+    "Write ONE short paragraph (3-5 sentences): explain how the repeated findings",
+    "connect to the main problem, why it keeps happening, and one concrete thing",
+    "to change next game.",
   ].join("\n");
 
   try {
@@ -48,6 +63,9 @@ export async function GET(request: Request) {
     return Response.json({ summary: result.text, rules });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return Response.json({ summary: null, rules, error: message }, { status: 502 });
+    return Response.json(
+      { summary: null, rules, error: message },
+      { status: 502 },
+    );
   }
 }
