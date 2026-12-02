@@ -7,7 +7,15 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type TableData, type TableState, tableState } from "@/lib/data-table";
 
-function StoredTable({ table, data }: { table: string; data: TableData }) {
+export function StoredTable({
+  table,
+  data,
+  caption = `${table}, newest first, up to 500 rows`,
+}: {
+  table: string;
+  data: TableData;
+  caption?: string;
+}) {
   const captionId = useId();
   if (data.columns.length === 0) {
     return <p className="text-muted-foreground">The {table} table is empty.</p>;
@@ -21,7 +29,7 @@ function StoredTable({ table, data }: { table: string; data: TableData }) {
     >
       <table className="w-full border-separate border-spacing-0 text-left text-xs">
         <caption id={captionId} className="sr-only">
-          {table}, newest first, up to 500 rows
+          {caption}
         </caption>
         <thead className="sticky top-0 z-10 bg-muted">
           <tr>

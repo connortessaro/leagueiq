@@ -129,12 +129,9 @@ def find_finished_riot_match(
     return None
 
 
-def ingest_matches(puuid: str, count: int) -> list[str]:
-    fetched_match_ids = fetch_match_ids(puuid, count)
-
-    match_ids_to_ingest = new_matches(fetched_match_ids, puuid)
-
-    for match_id in match_ids_to_ingest:
-        ingest_single_match(match_id, puuid)
-
-    return match_ids_to_ingest
+def import_history(puuid: str, count: int) -> list[dict]:
+    results = []
+    for match_id in new_matches(fetch_match_ids(puuid, count), puuid):
+        stored = ingest_single_match(match_id, puuid)
+        results.append({"match_id": match_id, "stored": stored})
+    return results

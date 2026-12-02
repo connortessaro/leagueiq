@@ -7,7 +7,10 @@ import {
 } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
+import { myDeaths, readTable, storedTablesText } from "@/lib/coach-tools";
+import { STORED_TABLES } from "@/lib/data-table";
 import { rows } from "@/lib/db";
+import { MAX_QUERY_ROWS, QUERY_OPS } from "@/lib/table-query";
 
 const provider = createOpenAI({
   apiKey: process.env.LLM_API_KEY ?? "",
@@ -39,16 +42,20 @@ function recentReviews() {
 }
 
 const COACH_SYSTEM = `You are Connor's personal League of Legends coach.
-You have tools to read his match history, current focus drill, and past
-reviews. Check the data before you answer. Coach like a sports coach:
-one drill at a time, concrete corrections, no praise padding. Keep
-answers under 150 words unless asked for detail.`;
+You have tools to read his match history, current focus drill, past
+reviews, every death with its diagnosis, and any stored table. Check the
+data before you answer. Coach like a sports coach: one drill at a time,
+concrete corrections, no praise padding. Keep answers under 150 words
+unless asked for detail. Tool results are shown to Connor as tables, so
+do not repeat the rows; say what they mean. When a result has counts,
+use those numbers and never count rows yourself.`;
 
 export async function POST(request: Request) {
   const { messages } = (await request.json()) as { messages: UIMessage[] };
 
+  const tablesText = storedTablesText();
   const result = streamText({
-    stopWhen: stepCountIs(5),
+    stopWhen: stepCountIs(8),
     model: provider.chat(process.env.LEAGUEIQ_LIVE_MODEL ?? "glm-5.3-flash"),
     system: COACH_SYSTEM,
     messages: await convertToModelMessages(messages),
@@ -67,6 +74,44 @@ export async function POST(request: Request) {
         description: "Recent post-game reviews and coach interventions",
         inputSchema: z.object({}),
         execute: async () => recentReviews(),
+      }),
+      my_deaths: tool({
+        description:
+          "Every death of Connor's in his most recent Riot games, newest game first: the game, the time, the diagnosed pattern (lane death, caught alone, outnumbered, teamfight, lost an even fight), map region, killer, number of assists, and distance to the nearest teammate. Also returns exact counts: total, byPattern and byKiller.",
+        inputSchema: z.object({
+          last_games: z
+            .number()
+            .int()
+            .min(1)
+            .max(50)
+            .describe("How many recent games to look at"),
+        }),
+        execute: async ({ last_games }) => myDeaths(last_games),
+      }),
+      read_table: tool({
+        description: `Read rows from one stored table, read-only, at most ${MAX_QUERY_ROWS} rows, newest first unless order_by is given. Timestamps in champion_kills, ward_events and item_purchases are milliseconds of game time. Tables and columns:\n${tablesText}`,
+        inputSchema: z.object({
+          table: z.enum(STORED_TABLES as [string, ...string[]]),
+          columns: z.array(z.string()).optional(),
+          where: z
+            .array(
+              z.object({
+                column: z.string(),
+                op: z.enum(QUERY_OPS),
+                value: z.union([
+                  z.string(),
+                  z.number(),
+                  z.array(z.union([z.string(), z.number()])),
+                ]),
+              }),
+            )
+            .optional(),
+          order_by: z.string().optional(),
+          descending: z.boolean().optional(),
+          limit: z.number().int().min(1).max(MAX_QUERY_ROWS).optional(),
+        }),
+        execute: async ({ order_by, ...query }) =>
+          readTable({ ...query, orderBy: order_by }),
       }),
     },
   });
