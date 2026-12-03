@@ -7,8 +7,12 @@ import {
 } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
-import { myDeaths, readTable, storedTablesText } from "@/lib/coach-tools";
-import { STORED_TABLES } from "@/lib/data-table";
+import {
+  COACH_TABLES,
+  myDeaths,
+  readTable,
+  storedTablesText,
+} from "@/lib/coach-tools";
 import { rows } from "@/lib/db";
 import { PATTERNS } from "@/lib/deaths";
 import { currentVerdict } from "@/lib/queries";
@@ -98,7 +102,7 @@ export async function POST(request: Request) {
       read_table: tool({
         description: `Read rows from one stored table, read-only, at most ${MAX_QUERY_ROWS} rows, newest first unless order_by is given. Timestamps in champion_kills, ward_events and item_purchases are milliseconds of game time. Tables and columns:\n${tablesText}`,
         inputSchema: z.object({
-          table: z.enum(STORED_TABLES as [string, ...string[]]),
+          table: z.enum(COACH_TABLES as [string, ...string[]]),
           columns: z.array(z.string()).optional(),
           where: z
             .array(

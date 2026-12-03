@@ -264,6 +264,23 @@ describe("coach tools", () => {
 
     expect(result).toHaveProperty("error");
   });
+
+  it("never sends a PUUID to the coach", async () => {
+    const { readTable } = await import("./coach-tools");
+    for (const table of ["matches", "match_participants", "features"]) {
+      const result = readTable({ table });
+      expect("columns" in result && result.columns).not.toContain("puuid");
+    }
+    expect(readTable({ table: "matches", columns: ["puuid"] })).toHaveProperty(
+      "error",
+    );
+  });
+
+  it("keeps the Riot ID table away from the coach", async () => {
+    const { readTable, storedTablesText } = await import("./coach-tools");
+    expect(readTable({ table: "accounts" })).toHaveProperty("error");
+    expect(storedTablesText()).not.toContain("riot_id");
+  });
 });
 
 describe("currentVerdict", () => {
