@@ -250,6 +250,8 @@ class WatchLoop:
         )
         for event in new_events:
             self.notify(event.describe())
+            if event.name == "GameEnd":
+                self.capture.on_game_end(event.details.get("Result"))
 
     def run_goal_monitor(self) -> None:
         open_item = db.get_open_focus_item()

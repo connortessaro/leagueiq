@@ -3,6 +3,7 @@ import time
 from dataclasses import asdict, dataclass
 
 MARK_BUCKET_SECONDS = 30.0
+GAME_END_RESULTS = {"Win": True, "Lose": False}
 
 
 @dataclass
@@ -33,6 +34,10 @@ class GameCapture:
         self.team_kills_last = 0
         self.my_team_last = None
         self.session_key: int | None = None
+        self.win: bool | None = None
+
+    def on_game_end(self, result: str | None) -> None:
+        self.win = GAME_END_RESULTS.get(result or "")
 
     def on_poll(
         self,
@@ -106,7 +111,7 @@ class GameCapture:
             "kill_participation": participation,
             "game_cs_per_minute": cs_total / minutes if minutes else None,
             "total_damage_dealt_to_champions": None,
-            "win": None,
+            "win": self.win,
             "gold_at_10": int(ten.gold) if ten and ten.gold is not None else None,
             "cs_at_10": ten.cs if ten else None,
             "xp_at_10": None,
