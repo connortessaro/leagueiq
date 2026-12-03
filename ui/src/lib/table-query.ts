@@ -66,7 +66,9 @@ export function buildQuery(
   }
 
   const select =
-    query.columns && query.columns.length > 0 ? query.columns.join(", ") : "*";
+    query.columns && query.columns.length > 0
+      ? query.columns.join(", ")
+      : knownColumns.join(", ");
   const where =
     conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")}` : "";
   const order = query.orderBy

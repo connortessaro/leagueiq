@@ -5,9 +5,9 @@ const TABLES = ["matches", "champion_kills"] as const;
 const COLUMNS = ["match_id", "champion_name", "deaths", "win"];
 
 describe("buildQuery", () => {
-  it("reads the newest rows first by default", () => {
+  it("reads only the known columns, newest rows first, by default", () => {
     expect(buildQuery({ table: "matches" }, COLUMNS, TABLES)).toEqual({
-      sql: "SELECT * FROM matches ORDER BY rowid DESC LIMIT ?",
+      sql: "SELECT match_id, champion_name, deaths, win FROM matches ORDER BY rowid DESC LIMIT ?",
       params: [MAX_QUERY_ROWS],
     });
   });
@@ -44,7 +44,7 @@ describe("buildQuery", () => {
       TABLES,
     );
     expect(query).toEqual({
-      sql: "SELECT * FROM matches WHERE match_id IN (?, ?) ORDER BY rowid DESC LIMIT ?",
+      sql: "SELECT match_id, champion_name, deaths, win FROM matches WHERE match_id IN (?, ?) ORDER BY rowid DESC LIMIT ?",
       params: ["NA1_1", "NA1_2", MAX_QUERY_ROWS],
     });
   });
