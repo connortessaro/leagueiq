@@ -160,7 +160,7 @@ def riot_setup(clean_db, monkeypatch):
     return loop, fake_riot, recorder, clock, messages
 
 
-def play_one_game(loop, monkeypatch, champion="Jhin", game_time=1800.0):
+def play_one_game(loop, monkeypatch, champion="Jhin", game_time=1800.0, events=None):
     in_game = {"gameData": {"gameMode": "CLASSIC", "gameTime": game_time}}
     game_sequence = [in_game, in_game] + [None] * 7
     calls = {"n": 0}
@@ -179,7 +179,7 @@ def play_one_game(loop, monkeypatch, champion="Jhin", game_time=1800.0):
     monkeypatch.setattr(
         watch_loop_module.live_client, "get_active_player_name", lambda: "Me#1103"
     )
-    monkeypatch.setattr(watch_loop_module.live_client, "get_event_data", lambda: None)
+    monkeypatch.setattr(watch_loop_module.live_client, "get_event_data", lambda: events)
 
     local_puuid = loop.local_account("Me#1103")
     for _ in range(len(game_sequence)):
@@ -425,3 +425,33 @@ def test_riot_is_not_asked_while_a_game_is_running(riot_setup, monkeypatch):
     assert loop.watcher.state == "in_game"
     assert fake_riot.fetched_match_ids == []
     assert reviewed_match_ids() == []
+
+
+def game_end_events(result):
+    return {
+        "Events": [
+            {"EventID": 0, "EventName": "GameStart", "EventTime": 0.0},
+            {"EventID": 1, "EventName": "GameEnd", "EventTime": 1800.0, "Result": result},
+        ]
+    }
+
+
+@pytest.mark.parametrize("result, win", [("Win", True), ("Lose", False)])
+def test_a_game_seen_only_live_keeps_its_result(riot_setup, monkeypatch, result, win):
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    monkeypatch.delenv("RIOT_API_KEY")
+    loop.connect_riot_account()
+
+    play_one_game(loop, monkeypatch, events=game_end_events(result))
+
+    assert recorder.match_summaries[0]["win"] is win
+
+
+def test_a_game_with_no_game_end_event_has_no_result(riot_setup, monkeypatch):
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    monkeypatch.delenv("RIOT_API_KEY")
+    loop.connect_riot_account()
+
+    play_one_game(loop, monkeypatch, events=None)
+
+    assert recorder.match_summaries[0]["win"] is None
