@@ -6,15 +6,22 @@ import { matchResult, resultText } from "@/lib/format";
 import { matchTimeline } from "@/lib/queries";
 import { type TableQuery, buildQuery } from "@/lib/table-query";
 
+const TABLES_KEPT_FROM_COACH = ["accounts"];
+const COLUMNS_KEPT_FROM_COACH = ["puuid"];
+
+export const COACH_TABLES = STORED_TABLES.filter(
+  (table) => !TABLES_KEPT_FROM_COACH.includes(table),
+);
+
 export function tableColumns(table: string): string[] {
-  if (!STORED_TABLES.includes(table)) return [];
-  return rows<{ name: string }>(`PRAGMA table_info(${table})`).map(
-    (column) => column.name,
-  );
+  if (!COACH_TABLES.includes(table)) return [];
+  return rows<{ name: string }>(`PRAGMA table_info(${table})`)
+    .map((column) => column.name)
+    .filter((name) => !COLUMNS_KEPT_FROM_COACH.includes(name));
 }
 
 export function storedTablesText(): string {
-  return STORED_TABLES.map(
+  return COACH_TABLES.map(
     (table) => `${table}(${tableColumns(table).join(", ")})`,
   ).join("\n");
 }
@@ -22,7 +29,7 @@ export function storedTablesText(): string {
 export function readTable(
   query: TableQuery,
 ): (TableData & { table: string }) | { error: string } {
-  const built = buildQuery(query, tableColumns(query.table), STORED_TABLES);
+  const built = buildQuery(query, tableColumns(query.table), COACH_TABLES);
   if ("error" in built) return built;
   return { table: query.table, ...tableData(rows(built.sql, built.params)) };
 }
