@@ -62,9 +62,13 @@ export async function GET(request: Request) {
     cached = { at: Date.now(), text: result.text, key };
     return Response.json({ summary: result.text, rules });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    console.error("The patterns summary model call failed:", error);
     return Response.json(
-      { summary: null, rules, error: message },
+      {
+        summary: null,
+        rules,
+        error: "The coaching summary could not be written. Try again later.",
+      },
       { status: 502 },
     );
   }
