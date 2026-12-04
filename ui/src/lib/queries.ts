@@ -1,5 +1,5 @@
 import type { GameRecord, StatFrame } from "@/lib/better-play";
-import { one, rows } from "@/lib/db";
+import { one, rows, tableStored } from "@/lib/db";
 import {
   type Frame,
   type Kill,
@@ -245,14 +245,6 @@ type KillRow = {
   y: number;
 };
 
-function timelineStored(): boolean {
-  return (
-    one(
-      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'participant_frames'",
-    ) !== undefined
-  );
-}
-
 function timelineFor(matchId: string, puuid: string): Timeline | null {
   const participantRows = rows<ParticipantRow>(
     `SELECT participant_id, puuid, team_id, champion_name, team_position
@@ -386,7 +378,7 @@ export function matchTimeline(
   return {
     match: withResult(matchRow),
     puuid,
-    timeline: timelineStored() ? timelineFor(matchId, puuid) : null,
+    timeline: tableStored("participant_frames") ? timelineFor(matchId, puuid) : null,
   };
 }
 
@@ -425,7 +417,7 @@ export function deathReview(matchId: string): DeathReview | null {
   const found = matchTimeline(matchId);
   if (!found) return null;
   const { match, puuid, timeline } = found;
-  if (timeline === null && !timelineStored()) {
+  if (timeline === null && !tableStored("participant_frames")) {
     return { match, timeline: null, habit: { thisGame: null, best: null } };
   }
   const thisGame = timeline === null ? null : teamHabit(timeline);

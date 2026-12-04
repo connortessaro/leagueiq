@@ -21,6 +21,14 @@ export function rows<T = Record<string, unknown>>(
   return getDb().prepare(sql).all(...params) as T[];
 }
 
+export function tableStored(table: string): boolean {
+  return (
+    one("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [
+      table,
+    ]) !== undefined
+  );
+}
+
 export function one<T = Record<string, unknown>>(
   sql: string,
   params: unknown[] = [],
