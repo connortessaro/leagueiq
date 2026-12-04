@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+import coach.loop
 import coach.review
 import storage.db as db
 from analysis.death_patterns import PATTERNS
@@ -125,6 +126,83 @@ def test_model_failure_saves_outcome_keeps_drill_and_raises(fresh_db, monkeypatc
 
     assert oldest_drill_status() == "not_accomplished"
     assert open_drill_rule_name() == "Poor Early CS"
+    assert db.get_recent_reviews() == []
+
+
+def crashes(*args):
+    raise RuntimeError("bug")
+
+
+def test_main_problem_crash_keeps_drill_and_raises(fresh_db, monkeypatch):
+    open_drill("Poor Early CS", text="farm")
+    monkeypatch.setattr(coach.loop, "main_problem", crashes)
+    monkeypatch.setattr(
+        coach.review, "ask_model", model_replies({"review": "Farm more."})
+    )
+
+    with pytest.raises(RuntimeError):
+        process_finished_match(finished_game(cs_at_10=30), notify=lambda message: None)
+
+    assert oldest_drill_status() == "not_accomplished"
+    assert open_drill_rule_name() == "Poor Early CS"
+    assert db.get_recent_reviews() == []
+
+
+def test_main_problem_drill_crash_keeps_drill_and_raises(fresh_db, monkeypatch):
+    open_drill("Poor Early CS", text="farm")
+    monkeypatch.setattr(coach.loop, "main_problem_drill", crashes)
+    monkeypatch.setattr(
+        coach.review, "ask_model", model_replies({"review": "Farm more."})
+    )
+
+    with pytest.raises(RuntimeError):
+        process_finished_match(finished_game(cs_at_10=30), notify=lambda message: None)
+
+    assert oldest_drill_status() == "not_accomplished"
+    assert open_drill_rule_name() == "Poor Early CS"
+    assert db.get_recent_reviews() == []
+
+
+def test_model_failure_after_accomplished_drill_opens_main_problem_drill(
+    fresh_db, monkeypatch
+):
+    earlier_riot_game("NA1_1", 1_000, [death_outnumbered(20), death_alone(25)])
+    store_timeline("NA1_2", PUUID, [death_outnumbered(17), death_outnumbered(22)])
+    open_drill("Poor Early CS", text="farm")
+    monkeypatch.setattr(coach.review, "ask_model", model_fails)
+
+    with pytest.raises(RuntimeError):
+        process_finished_match(
+            finished_game(match_id="NA1_2", match_date=2_000),
+            notify=lambda message: None,
+        )
+
+    assert oldest_drill_status() == "accomplished"
+    open_row = db.get_open_focus_item()
+    assert open_row is not None
+    assert (open_row["rule_name"], open_row["text"]) == (
+        "Outnumbered: 2+ deaths",
+        PATTERNS["outnumbered"].rule,
+    )
+    assert db.get_recent_reviews() == []
+
+
+def test_model_failure_after_missed_drill_opens_main_problem_drill(
+    fresh_db, monkeypatch
+):
+    earlier_riot_game("NA1_1", 1_000, [death_outnumbered(20), death_alone(25)])
+    store_timeline("NA1_2", PUUID, [death_outnumbered(17), death_outnumbered(22)])
+    open_drill("Poor Early CS", text="farm")
+    monkeypatch.setattr(coach.review, "ask_model", model_fails)
+
+    with pytest.raises(RuntimeError):
+        process_finished_match(
+            finished_game(match_id="NA1_2", match_date=2_000, cs_at_10=30),
+            notify=lambda message: None,
+        )
+
+    assert oldest_drill_status() == "not_accomplished"
+    assert open_drill_rule_name() == "Outnumbered: 2+ deaths"
     assert db.get_recent_reviews() == []
 
 
