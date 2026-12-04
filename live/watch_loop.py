@@ -30,6 +30,7 @@ COACH_MAX_CALLS = 4
 LOCK_PATH = os.path.join(os.path.expanduser("~"), ".leagueiq-watcher.lock")
 RIOT_LOOKUP_GIVE_UP_SECONDS = 15 * 60
 RIOT_LOOKUP_RETRY_SECONDS = 30
+RIOT_ACCOUNT_RETRY_SECONDS = 60
 RIOT_KEY_REJECTED_MESSAGE = (
     "Riot API key rejected. Get a new key at https://developer.riotgames.com/"
 )
@@ -46,6 +47,13 @@ class PendingRiotLookup:
     next_try_at: float
 
 
+@dataclass
+class UnstoredGame:
+    capture_row: dict
+    capture_started_ms: int | None
+    coach_lines: list[str]
+
+
 class WatchLoop:
     def __init__(self, db_path: str, riot_id: str, notify=print, now=time.time):
         self.db_path = db_path
@@ -53,7 +61,9 @@ class WatchLoop:
         self.notify = notify
         self.now = now
         self.riot_puuid: str | None = None
+        self.retry_riot_account_at: float | None = None
         self.pending_lookups: list[PendingRiotLookup] = []
+        self.unstored_games: list[UnstoredGame] = []
         self.watcher = GameWatcher()
         self.event_tracker = EventTracker()
         self.capture = GameCapture()
@@ -74,7 +84,10 @@ class WatchLoop:
         self.notify(f"Watching games for {self.riot_id}. Ctrl+C to stop.")
         try:
             while not self.stop_event.is_set():
-                self.poll(puuid)
+                try:
+                    self.poll(puuid)
+                except Exception as error:
+                    self.notify(f"Watcher poll failed, trying again: {error}")
                 time.sleep(POLL_SECONDS)
         finally:
             db.close_connection()
@@ -87,10 +100,13 @@ class WatchLoop:
             self.capture_poll(game_data, puuid)
             self.run_goal_monitor()
         finished = self.watcher.on_poll(game_data)
+        if self.watcher.state == "in_game":
+            return
+        self.retry_riot_account_when_due()
         if finished is not None:
             self.finish_game(finished.match_id, puuid)
-        if self.watcher.state != "in_game":
-            self.try_riot_lookups()
+        self.store_finished_games()
+        self.try_riot_lookups()
 
     def connect_riot_account(self) -> None:
         self.riot_puuid = None
@@ -99,10 +115,24 @@ class WatchLoop:
         game_name, tag_line = self.riot_id.split("#")
         try:
             self.riot_puuid = ingest_account(game_name, tag_line)
+            self.retry_riot_account_at = None
         except RiotKeyRejected:
+            self.retry_riot_account_at = None
             self.notify(RIOT_KEY_REJECTED_MESSAGE)
         except Exception as error:
-            self.notify(f"Riot API unavailable, reviewing live capture only: {error}")
+            if self.retry_riot_account_at is None:
+                self.notify(
+                    "Riot API unavailable, reviewing live capture only. "
+                    f"Trying again every minute: {error}"
+                )
+            self.retry_riot_account_at = self.now() + RIOT_ACCOUNT_RETRY_SECONDS
+
+    def retry_riot_account_when_due(self) -> None:
+        if self.retry_riot_account_at is None:
+            return
+        if self.now() < self.retry_riot_account_at:
+            return
+        self.connect_riot_account()
 
     def finish_game(self, match_id: str | None, puuid: str) -> None:
         try:
@@ -115,7 +145,13 @@ class WatchLoop:
             if capture_row["game_duration"] < MIN_GAME_SECONDS:
                 self.notify("Game shorter than 15 minutes. Not stored or reviewed.")
             else:
-                self.start_review(store_live_row(capture_row))
+                self.unstored_games.append(
+                    UnstoredGame(
+                        capture_row=capture_row,
+                        capture_started_ms=self.capture.session_key,
+                        coach_lines=self.interventions,
+                    )
+                )
         self.capture = GameCapture()
         self.event_tracker = EventTracker()
         self.monitor = None
@@ -124,13 +160,20 @@ class WatchLoop:
         self.interventions = []
         self.early_deaths = 0
 
-    def start_review(self, live_row: dict) -> None:
-        self.wait_for_riot_or_review(
-            live_row,
-            capture_started_ms=self.capture.session_key,
-            coach_lines=self.interventions,
-            give_up_at=self.now() + RIOT_LOOKUP_GIVE_UP_SECONDS,
-        )
+    def store_finished_games(self) -> None:
+        for game in list(self.unstored_games):
+            try:
+                live_row = store_live_row(game.capture_row)
+            except Exception as error:
+                self.notify(f"Could not store the finished game, trying again: {error}")
+                continue
+            self.unstored_games.remove(game)
+            self.wait_for_riot_or_review(
+                live_row,
+                capture_started_ms=game.capture_started_ms,
+                coach_lines=game.coach_lines,
+                give_up_at=self.now() + RIOT_LOOKUP_GIVE_UP_SECONDS,
+            )
 
     def resume_unreviewed_games(self) -> None:
         for live_row in db.get_unreviewed_live_matches():
@@ -188,7 +231,10 @@ class WatchLoop:
     def row_ready_for_review(self, lookup: PendingRiotLookup, now: float) -> dict | None:
         try:
             riot_match_id = find_finished_riot_match(
-                lookup.riot_puuid, lookup.champion_name, lookup.capture_started_ms
+                lookup.riot_puuid,
+                lookup.champion_name,
+                lookup.capture_started_ms,
+                lookup.live_row["match_date"],
             )
         except RiotKeyRejected:
             self.notify(RIOT_KEY_REJECTED_MESSAGE)
@@ -250,6 +296,8 @@ class WatchLoop:
         )
         for event in new_events:
             self.notify(event.describe())
+            if event.name == "GameEnd":
+                self.capture.on_game_end(event.details.get("Result"))
 
     def run_goal_monitor(self) -> None:
         open_item = db.get_open_focus_item()

@@ -1,7 +1,9 @@
-import time
+import sqlite3
+from types import SimpleNamespace
 
 import pytest
 
+import live.capture
 import live.watch_loop as watch_loop_module
 from live.watch_loop import WatchLoop
 
@@ -73,7 +75,6 @@ def test_watch_loop_runs_a_full_game_headless(clean_db, monkeypatch):
     def fake_process(match_row, notify=None, coach_lines=None):
         saved["match_id"] = match_row["match_id"]
         saved["review"] = "good game"
-        saved["session_key"] = loop.capture.session_key
         return {"review": "good game"}
 
     monkeypatch.setattr(watch_loop_module, "process_finished_match", fake_process)
@@ -82,13 +83,14 @@ def test_watch_loop_runs_a_full_game_headless(clean_db, monkeypatch):
     assert loop.watcher.state == "in_game"
     loop.poll(puuid)
     assert len(loop.capture.marks) == 1
+    session_key = loop.capture.session_key
     for _ in range(7):
         loop.poll(puuid)
     assert loop.watcher.state == "idle"
     assert saved["review"] == "good game"
 
-    assert saved["session_key"] is not None
-    rows = db.get_capture_marks(saved["session_key"])
+    assert session_key is not None
+    rows = db.get_capture_marks(session_key)
     assert len(rows) == 1
     assert rows[0]["cs"] == 60
 
@@ -155,12 +157,13 @@ def riot_setup(clean_db, monkeypatch):
     monkeypatch.setattr(coach.loop, "generate_review", recorder.generate_review)
     monkeypatch.setenv("RIOT_API_KEY", "test-key")
     clock = FakeClock()
+    monkeypatch.setattr(live.capture, "time", SimpleNamespace(time=clock.now))
     messages: list[str] = []
     loop = WatchLoop(clean_db, "Me#1103", notify=messages.append, now=clock.now)
     return loop, fake_riot, recorder, clock, messages
 
 
-def play_one_game(loop, monkeypatch, champion="Jhin", game_time=1800.0):
+def play_one_game(loop, monkeypatch, champion="Jhin", game_time=1800.0, events=None):
     in_game = {"gameData": {"gameMode": "CLASSIC", "gameTime": game_time}}
     game_sequence = [in_game, in_game] + [None] * 7
     calls = {"n": 0}
@@ -179,7 +182,7 @@ def play_one_game(loop, monkeypatch, champion="Jhin", game_time=1800.0):
     monkeypatch.setattr(
         watch_loop_module.live_client, "get_active_player_name", lambda: "Me#1103"
     )
-    monkeypatch.setattr(watch_loop_module.live_client, "get_event_data", lambda: None)
+    monkeypatch.setattr(watch_loop_module.live_client, "get_event_data", lambda: events)
 
     local_puuid = loop.local_account("Me#1103")
     for _ in range(len(game_sequence)):
@@ -188,10 +191,10 @@ def play_one_game(loop, monkeypatch, champion="Jhin", game_time=1800.0):
     return local_puuid
 
 
-def publish_the_game_just_played(fake_riot, champion="Jhin"):
+def publish_the_game_just_played(fake_riot, clock, champion="Jhin"):
     from tests.riot_fakes import make_riot_match
 
-    game_end_ms = int(time.time() * 1000) + 60_000
+    game_end_ms = int(clock.now() * 1000)
     fake_riot.publish(make_riot_match("NA1_REAL", RIOT_PUUID, champion, game_end_ms))
 
 
@@ -206,7 +209,7 @@ def test_review_waits_for_riot_match_and_uses_its_data(riot_setup, monkeypatch):
     loop.poll(local_puuid)
     assert reviewed_match_ids() == []
 
-    publish_the_game_just_played(fake_riot)
+    publish_the_game_just_played(fake_riot, clock)
     clock.advance(30)
     loop.poll(local_puuid)
 
@@ -281,7 +284,7 @@ def test_riot_server_errors_are_retried_later(riot_setup, monkeypatch):
     assert reviewed_match_ids() == []
 
     fake_riot.error = None
-    publish_the_game_just_played(fake_riot)
+    publish_the_game_just_played(fake_riot, clock)
     clock.advance(30)
     loop.poll(local_puuid)
 
@@ -322,7 +325,7 @@ def test_riot_row_replaces_the_stored_live_row(riot_setup, monkeypatch):
     loop.connect_riot_account()
 
     local_puuid = play_one_game(loop, monkeypatch)
-    publish_the_game_just_played(fake_riot)
+    publish_the_game_just_played(fake_riot, clock)
     clock.advance(30)
     loop.poll(local_puuid)
 
@@ -345,6 +348,31 @@ def test_a_second_game_does_not_drop_the_first_games_review(riot_setup, monkeypa
 
     assert len(reviewed_match_ids()) == 2
     assert stored_live_champions() == ["Ahri", "Jhin"]
+
+
+def test_a_waiting_lookup_does_not_take_the_next_game_on_the_same_champion(
+    riot_setup, monkeypatch
+):
+    from ingest.riot_client import RiotError
+    from tests.riot_fakes import make_riot_match
+
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    loop.connect_riot_account()
+    fake_riot.error = RiotError("503")
+
+    play_one_game(loop, monkeypatch, champion="Jhin")
+    first_game_end_ms = int(clock.now() * 1000)
+    clock.advance(12 * 60)
+    local_puuid = play_one_game(loop, monkeypatch, champion="Jhin")
+    second_game_end_ms = int(clock.now() * 1000)
+
+    fake_riot.error = None
+    fake_riot.publish(make_riot_match("NA1_FIRST", RIOT_PUUID, "Jhin", first_game_end_ms))
+    fake_riot.publish(make_riot_match("NA1_SECOND", RIOT_PUUID, "Jhin", second_game_end_ms))
+    clock.advance(30)
+    loop.poll(local_puuid)
+
+    assert sorted(reviewed_match_ids()) == ["NA1_FIRST", "NA1_SECOND"]
 
 
 def test_a_restarted_watcher_reviews_the_game_left_waiting(riot_setup, monkeypatch, clean_db):
@@ -413,7 +441,7 @@ def test_riot_is_not_asked_while_a_game_is_running(riot_setup, monkeypatch):
     fake_riot.error = RiotError("503")
     play_one_game(loop, monkeypatch)
     fake_riot.error = None
-    publish_the_game_just_played(fake_riot)
+    publish_the_game_just_played(fake_riot, clock)
 
     in_game = {"gameData": {"gameMode": "CLASSIC", "gameTime": 300.0}}
     monkeypatch.setattr(watch_loop_module.live_client, "get_live_game", lambda: in_game)
@@ -425,3 +453,178 @@ def test_riot_is_not_asked_while_a_game_is_running(riot_setup, monkeypatch):
     assert loop.watcher.state == "in_game"
     assert fake_riot.fetched_match_ids == []
     assert reviewed_match_ids() == []
+
+
+def poll_while_idle(loop, monkeypatch):
+    monkeypatch.setattr(watch_loop_module.live_client, "get_live_game", lambda: None)
+    loop.poll(loop.local_account("Me#1103"))
+
+
+def test_riot_account_connects_on_a_later_poll_after_a_failed_start(
+    riot_setup, monkeypatch
+):
+    import requests
+
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    fake_riot.error = requests.ConnectionError("network down")
+    loop.connect_riot_account()
+    fake_riot.error = None
+    clock.advance(60)
+    poll_while_idle(loop, monkeypatch)
+
+    local_puuid = play_one_game(loop, monkeypatch)
+    publish_the_game_just_played(fake_riot, clock)
+    clock.advance(30)
+    loop.poll(local_puuid)
+
+    assert reviewed_match_ids() == ["NA1_REAL"]
+
+
+def test_riot_account_is_retried_once_a_minute_and_reported_once(
+    riot_setup, monkeypatch
+):
+    import requests
+
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    fake_riot.error = requests.ConnectionError("network down")
+    loop.connect_riot_account()
+    for _ in range(4):
+        clock.advance(30)
+        poll_while_idle(loop, monkeypatch)
+
+    assert fake_riot.account_requests == 3
+    assert len(messages) == 1
+
+
+def test_a_rejected_key_is_not_retried(riot_setup, monkeypatch):
+    from ingest.riot_client import RiotKeyRejected
+
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    fake_riot.error = RiotKeyRejected("401")
+    loop.connect_riot_account()
+    fake_riot.error = None
+    for _ in range(3):
+        clock.advance(60)
+        poll_while_idle(loop, monkeypatch)
+
+    assert fake_riot.account_requests == 1
+
+
+def test_riot_account_is_not_retried_while_a_game_is_running(riot_setup, monkeypatch):
+    import requests
+
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    fake_riot.error = requests.ConnectionError("network down")
+    loop.connect_riot_account()
+    fake_riot.error = None
+
+    in_game = {"gameData": {"gameMode": "CLASSIC", "gameTime": 300.0}}
+    monkeypatch.setattr(watch_loop_module.live_client, "get_live_game", lambda: in_game)
+    monkeypatch.setattr(
+        watch_loop_module.live_client,
+        "get_playerlist",
+        lambda: [make_player("Me#1103", "Jhin")],
+    )
+    monkeypatch.setattr(
+        watch_loop_module.live_client, "get_active_player_name", lambda: "Me#1103"
+    )
+    monkeypatch.setattr(watch_loop_module.live_client, "get_event_data", lambda: None)
+    local_puuid = loop.local_account("Me#1103")
+    for _ in range(3):
+        clock.advance(60)
+        loop.poll(local_puuid)
+
+    assert loop.watcher.state == "in_game"
+    assert fake_riot.account_requests == 1
+
+
+def game_end_events(result):
+    return {
+        "Events": [
+            {"EventID": 0, "EventName": "GameStart", "EventTime": 0.0},
+            {"EventID": 1, "EventName": "GameEnd", "EventTime": 1800.0, "Result": result},
+        ]
+    }
+
+
+@pytest.mark.parametrize("result, win", [("Win", True), ("Lose", False)])
+def test_a_game_seen_only_live_keeps_its_result(riot_setup, monkeypatch, result, win):
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    monkeypatch.delenv("RIOT_API_KEY")
+    loop.connect_riot_account()
+
+    play_one_game(loop, monkeypatch, events=game_end_events(result))
+
+    assert recorder.match_summaries[0]["win"] is win
+
+
+def test_a_game_with_no_game_end_event_has_no_result(riot_setup, monkeypatch):
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    monkeypatch.delenv("RIOT_API_KEY")
+    loop.connect_riot_account()
+
+    play_one_game(loop, monkeypatch, events=None)
+
+    assert recorder.match_summaries[0]["win"] is None
+
+
+def test_a_poll_that_raises_does_not_stop_the_watcher(clean_db, monkeypatch):
+    monkeypatch.delenv("RIOT_API_KEY", raising=False)
+    messages: list[str] = []
+    loop = WatchLoop(clean_db, "Me#1103", notify=messages.append)
+    polls = {"n": 0}
+
+    def live_game_that_breaks_once_then_is_interrupted():
+        polls["n"] += 1
+        if polls["n"] == 1:
+            raise RuntimeError("live client broke")
+        if polls["n"] == 3:
+            raise KeyboardInterrupt
+        return None
+
+    waits: list[float] = []
+    monkeypatch.setattr(
+        watch_loop_module.live_client,
+        "get_live_game",
+        live_game_that_breaks_once_then_is_interrupted,
+    )
+    monkeypatch.setattr(watch_loop_module.time, "sleep", waits.append)
+
+    with pytest.raises(KeyboardInterrupt):
+        loop.run()
+
+    assert polls["n"] == 3
+    assert waits == [watch_loop_module.POLL_SECONDS] * 2
+    assert any("live client broke" in message for message in messages)
+
+
+def test_a_game_that_fails_to_store_is_stored_and_reviewed_once_later(
+    riot_setup, monkeypatch
+):
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    monkeypatch.delenv("RIOT_API_KEY")
+    loop.connect_riot_account()
+    database = {"locked": True}
+    real_insert_match = watch_loop_module.db.insert_match
+
+    def insert_match_unless_locked(match):
+        if database["locked"]:
+            raise sqlite3.OperationalError("database is locked")
+        return real_insert_match(match)
+
+    monkeypatch.setattr(watch_loop_module.db, "insert_match", insert_match_unless_locked)
+
+    local_puuid = play_one_game(loop, monkeypatch)
+
+    assert stored_live_champions() == []
+    assert reviewed_match_ids() == []
+    assert any("database is locked" in message for message in messages)
+
+    database["locked"] = False
+    for _ in range(3):
+        clock.advance(watch_loop_module.POLL_SECONDS)
+        loop.poll(local_puuid)
+
+    assert stored_live_champions() == ["Jhin"]
+    assert len(reviewed_match_ids()) == 1
+    assert len(recorder.match_summaries) == 1

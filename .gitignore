@@ -4,7 +4,6 @@ __pycache__/
 *.db
 .coverage
 .DS_Store
-.streamlit/
 ui/node_modules/
 ui/.env.local
 ui/.next

@@ -27,15 +27,17 @@ def live_levels(game_time: float, me: dict, context: dict) -> str | None:
     level = me.get("level") or 0
     minutes = game_time / 60
     expected = {5: 5, 10: 7, 15: 9, 20: 11}
-    for mark_minutes in sorted(expected):
-        target = expected[mark_minutes]
-        if minutes >= mark_minutes and level < target - 1:
-            return (
-                f"Drill check (levels): you are level {level} at "
-                f"{minutes:.0f} min, target {target}. Sit in XP range; "
-                "don't leave the wave."
-            )
-    return None
+    marks_reached = [mark_minutes for mark_minutes in expected if minutes >= mark_minutes]
+    if not marks_reached:
+        return None
+    target = expected[max(marks_reached)]
+    if level >= target - 1:
+        return None
+    return (
+        f"Drill check (levels): you are level {level} at "
+        f"{minutes:.0f} min, target {target}. Sit in XP range; "
+        "don't leave the wave."
+    )
 
 
 def score_cs(value: float) -> RuleType:
@@ -50,15 +52,18 @@ def live_cs(game_time: float, me: dict, context: dict) -> str | None:
     cs = (me.get("scores") or {}).get("creepScore") or 0
     minutes = game_time / 60
     targets = {5: 30, 10: 60, 15: 95, 20: 130}
-    for mark_minutes in sorted(targets):
-        target = targets[mark_minutes]
-        if minutes >= mark_minutes and cs < target * 0.7:
-            return (
-                f"Drill check (CS): {cs} CS at {minutes:.0f} min, "
-                f"on pace for under {targets[mark_minutes]} at "
-                f"{mark_minutes}. Take the wave before roaming."
-            )
-    return None
+    marks_reached = [mark_minutes for mark_minutes in targets if minutes >= mark_minutes]
+    if not marks_reached:
+        return None
+    latest_mark = max(marks_reached)
+    target = targets[latest_mark]
+    if cs >= target * 0.7:
+        return None
+    return (
+        f"Drill check (CS): {cs} CS at {minutes:.0f} min, "
+        f"on pace for under {target} at {latest_mark}. "
+        "Take the wave before roaming."
+    )
 
 
 WARD_ITEM_ID = 2055

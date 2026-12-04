@@ -14,7 +14,10 @@ def get_live_game(url: str = f"{LIVE_CLIENT_URL}/allgamedata") -> dict | None:
         return None
     if response.status_code != 200:
         return None
-    return response.json()
+    try:
+        return response.json()
+    except requests.JSONDecodeError:
+        return None
 
 
 def get_playerlist() -> list[dict]:

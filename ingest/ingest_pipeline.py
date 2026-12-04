@@ -9,6 +9,7 @@ from ingest.formatters import (
     format_match,
     extract_timeline_checkpoints,
     get_participant_id,
+    get_team_id,
     format_match_events,
     format_champion_kills,
     format_item_purchases,
@@ -23,6 +24,7 @@ from ingest.live_duplicates import merge_live_duplicates
 import storage.db as db
 
 MIN_GAME_SECONDS = 15 * 60
+RIOT_GAME_END_SLACK_MS = 10 * 60 * 1000
 
 
 def ingest_account(game_name: str, tag_line: str) -> str:
@@ -54,17 +56,18 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
     if checkpoints is not None:
         formatted_match.update(checkpoints)
 
-    db.insert_match(formatted_match)
-    store_timeline(match, timeline)
-
     participant_id = get_participant_id(match, puuid)
-    if participant_id is None:
+    team_id = get_team_id(match, puuid)
+    if participant_id is None or team_id is None:
         return False
 
-    events = format_match_events(timeline, int(participant_id), puuid)
+    events = format_match_events(timeline, int(participant_id), team_id, puuid)
 
-    for event in events:
-        db.insert_event(event)
+    with db.transaction():
+        db.insert_match(formatted_match)
+        store_timeline(match, timeline)
+        for event in events:
+            db.insert_event(event)
 
     merge_live_duplicates()
     return True
@@ -98,10 +101,16 @@ def backfill_timelines() -> list[dict]:
 
 
 def is_the_captured_game(
-    match: dict, riot_puuid: str, champion_name: str, capture_started_ms: int
+    match: dict,
+    riot_puuid: str,
+    champion_name: str,
+    capture_started_ms: int,
+    capture_ended_ms: int,
 ) -> bool:
     info = match["info"]
-    if info.get("gameEndTimestamp", 0) < capture_started_ms:
+    game_end_ms = info.get("gameEndTimestamp", 0)
+    latest_game_end_ms = capture_ended_ms + RIOT_GAME_END_SLACK_MS
+    if not capture_started_ms <= game_end_ms <= latest_game_end_ms:
         return False
     captured_champion = riot_champion_key(champion_name)
     return any(
@@ -112,14 +121,14 @@ def is_the_captured_game(
 
 
 def find_finished_riot_match(
-    riot_puuid: str, champion_name: str, capture_started_ms: int
+    riot_puuid: str, champion_name: str, capture_started_ms: int, capture_ended_ms: int
 ) -> str | None:
     candidate_ids = new_matches(fetch_match_ids(riot_puuid, 3), riot_puuid)
     try:
         for match_id in candidate_ids:
             match = fetch_match(match_id)
             if not is_the_captured_game(
-                match, riot_puuid, champion_name, capture_started_ms
+                match, riot_puuid, champion_name, capture_started_ms, capture_ended_ms
             ):
                 continue
             stored = ingest_single_match(match_id, riot_puuid, ranked_only=False)

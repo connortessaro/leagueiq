@@ -1,5 +1,7 @@
 import sqlite3
 
+import pytest
+
 import storage.db as db
 from features.feature_builder import build_features
 from features.rebuild import rebuild_all_matches, rebuild_match
@@ -180,6 +182,20 @@ def test_failing_rules_keep_the_old_features(tmp_path, monkeypatch):
 
     assert [match_id for match_id, _ in failed] == ["NA1_1"]
     assert kept == [("cs_total", 7)]
+
+
+def test_a_failed_feature_replace_keeps_the_events_stored_before_it(tmp_path):
+    open_database(tmp_path)
+    db.insert_match(match_row("NA1_1", "p1"))
+    db.insert_event(event("NA1_1", "p1", "DRAGON_PARTICIPATION", 600_000))
+    broken_feature = {"feature_name": "cs_total", "feature_value": None}
+
+    with pytest.raises(sqlite3.IntegrityError):
+        db.replace_features_and_rules("NA1_1", "p1", [broken_feature], [])
+    events = db.get_events("NA1_1", "p1")
+    db.close_connection()
+
+    assert [stored["timestamp"] for stored in events] == [600_000]
 
 
 class FakeCursor:

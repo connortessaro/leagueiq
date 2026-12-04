@@ -215,3 +215,28 @@ def test_game_that_ended_before_14_minutes_has_no_teammate_share(tmp_path):
 
     assert values["lane_deaths"] == 1
     assert "teammate_near_share" not in values
+
+
+def test_a_failed_feature_insert_leaves_no_features_so_the_game_is_built_again(
+    tmp_path, monkeypatch
+):
+    seed_match(tmp_path)
+    real_insert_feature = db.insert_feature
+    inserted_features = []
+
+    def fail_on_third_feature(feature):
+        if len(inserted_features) == 2:
+            raise RuntimeError("disk full")
+        real_insert_feature(feature)
+        inserted_features.append(feature)
+
+    monkeypatch.setattr(db, "insert_feature", fail_on_third_feature)
+
+    with pytest.raises(RuntimeError):
+        build_features("NA1_1", "p1")
+    remaining = db.get_features("NA1_1", "p1")
+    exists = db.features_exist("NA1_1", "p1")
+    db.close_connection()
+
+    assert remaining == []
+    assert exists is False

@@ -99,3 +99,28 @@ def test_rate_limit_that_never_clears_gives_up(monkeypatch):
     with pytest.raises(RiotRateLimited):
         riot_client.fetch_match("NA1_1")
     assert len(slept) == riot_client.RATE_LIMIT_RETRIES
+
+
+def test_rate_limit_waits_up_to_two_minutes(monkeypatch):
+    slept = answer_requests_in_order(
+        monkeypatch,
+        [
+            FakeResponse(429, headers={"Retry-After": "120"}),
+            FakeResponse(200, {"puuid": "riot-puuid"}),
+        ],
+    )
+    assert riot_client.fetch_puuid("Me", "1103") == "riot-puuid"
+    assert slept == [120]
+
+
+def test_rate_limit_longer_than_two_minutes_gives_up_without_waiting(monkeypatch):
+    slept = answer_requests_in_order(
+        monkeypatch,
+        [
+            FakeResponse(429, headers={"Retry-After": "121"}),
+            FakeResponse(200, {"puuid": "riot-puuid"}),
+        ],
+    )
+    with pytest.raises(RiotRateLimited):
+        riot_client.fetch_match("NA1_1")
+    assert slept == []

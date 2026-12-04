@@ -97,3 +97,31 @@ def test_total_deaths_monitor_fires_late_in_a_long_game():
 def test_total_deaths_monitor_reads_missing_scores_as_no_deaths():
     monitor = GoalMonitor("Many Deaths")
     assert monitor.check(1200.0, {"level": 9}, [], 0) is None
+
+
+def test_cs_monitor_names_the_latest_mark_reached():
+    monitor = GoalMonitor("Poor Early CS")
+    line = monitor.check(1200.0, make_me(11, 60), [], 0)
+    assert line is not None
+    assert "under 130 at 20" in line
+
+
+def test_cs_monitor_names_an_earlier_mark_when_only_that_one_is_reached():
+    monitor = GoalMonitor("Poor Early CS")
+    line = monitor.check(900.0, make_me(9, 60), [], 0)
+    assert line is not None
+    assert "under 95 at 15" in line
+
+
+def test_level_monitor_names_the_latest_target_reached():
+    monitor = GoalMonitor("Poor Early Levels")
+    line = monitor.check(1200.0, make_me(7, 130), [], 0)
+    assert line is not None
+    assert "target 11" in line
+
+
+def test_level_monitor_names_an_earlier_target_when_only_that_one_is_reached():
+    monitor = GoalMonitor("Poor Early Levels")
+    line = monitor.check(900.0, make_me(7, 95), [], 0)
+    assert line is not None
+    assert "target 9" in line

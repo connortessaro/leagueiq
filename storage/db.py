@@ -1,3 +1,4 @@
+import contextlib
 import functools
 import json
 import sqlite3
@@ -8,6 +9,7 @@ import time
 connect: sqlite3.Connection | None = None
 cursor: sqlite3.Cursor | None = None
 _db_lock = threading.RLock()
+_open_transactions = 0
 
 
 def _conn() -> sqlite3.Connection:
@@ -25,6 +27,41 @@ def locked(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         with _db_lock:
+            return func(*args, **kwargs)
+
+    return wrapper
+
+
+@contextlib.contextmanager
+def transaction():
+    global _open_transactions
+    with _db_lock:
+        is_outermost = _open_transactions == 0
+        savepoint = f"nested_{_open_transactions}"
+        _cur().execute("BEGIN" if is_outermost else f"SAVEPOINT {savepoint}")
+        _open_transactions += 1
+        try:
+            yield
+            if is_outermost:
+                _conn().commit()
+            else:
+                _cur().execute(f"RELEASE {savepoint}")
+        except BaseException:
+            if is_outermost:
+                _conn().rollback()
+            else:
+                _cur().execute(f"ROLLBACK TO {savepoint}")
+                _cur().execute(f"RELEASE {savepoint}")
+            raise
+        finally:
+            _open_transactions -= 1
+
+
+def in_transaction(func):
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        with transaction():
             return func(*args, **kwargs)
 
     return wrapper
@@ -296,13 +333,12 @@ def account_exists(puuid: str) -> bool:
     return _cur().fetchone() is not None
 
 
-@locked
+@in_transaction
 def insert_account(puuid: str, gameName: str, tagLine: str):
     _cur().execute(
         "INSERT INTO accounts (puuid, riot_id, tag_line) VALUES (?, ?, ?)",
         (puuid, gameName, tagLine),
     )
-    _conn().commit()
 
 
 MATCH_COLUMNS = (
@@ -331,7 +367,7 @@ MATCH_COLUMNS = (
 )
 
 
-@locked
+@in_transaction
 def insert_match(match: dict):
     columns = ", ".join(MATCH_COLUMNS)
     placeholders = ", ".join("?" for _ in MATCH_COLUMNS)
@@ -339,10 +375,9 @@ def insert_match(match: dict):
         f"INSERT INTO matches ({columns}) VALUES ({placeholders})",
         tuple(match.get(column) for column in MATCH_COLUMNS),
     )
-    _conn().commit()
 
 
-@locked
+@in_transaction
 def insert_event(event: dict):
     _cur().execute(
         "INSERT INTO events (match_id, puuid, timestamp, event_type, participant_id) VALUES (?, ?, ?, ?, ?)",
@@ -415,7 +450,7 @@ def features_exist(match_id: str, puuid: str) -> bool:
     return _cur().fetchone() is not None
 
 
-@locked
+@in_transaction
 def insert_feature(feature: dict):
     _cur().execute(
         "INSERT INTO features (match_id, puuid, feature_name, feature_value) VALUES (?, ?, ?, ?)",
@@ -428,8 +463,7 @@ def insert_feature(feature: dict):
     )
 
 
-@locked
-@locked
+@in_transaction
 def insert_focus_item(item: dict) -> int:
     _cur().execute(
         "INSERT INTO focus_items (match_id, rule_name, text, status, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -441,40 +475,34 @@ def insert_focus_item(item: dict) -> int:
             item.get("created_at"),
         ),
     )
-    _conn().commit()
     last_row_id = _cur().lastrowid
     assert last_row_id is not None
     return last_row_id
 
 
-@locked
+@in_transaction
 def replace_features_and_rules(
     match_id: str, puuid: str, features: list[dict], rules: list
 ) -> None:
-    try:
+    _cur().execute(
+        "DELETE FROM features WHERE match_id = ? AND puuid = ?", (match_id, puuid)
+    )
+    for feature in features:
         _cur().execute(
-            "DELETE FROM features WHERE match_id = ? AND puuid = ?", (match_id, puuid)
+            "INSERT INTO features (match_id, puuid, feature_name, feature_value) "
+            "VALUES (?, ?, ?, ?)",
+            (match_id, puuid, feature["feature_name"], feature["feature_value"]),
         )
-        for feature in features:
-            _cur().execute(
-                "INSERT INTO features (match_id, puuid, feature_name, feature_value) "
-                "VALUES (?, ?, ?, ?)",
-                (match_id, puuid, feature["feature_name"], feature["feature_value"]),
-            )
+    _cur().execute(
+        "DELETE FROM match_rules WHERE match_id = ? AND puuid = ?",
+        (match_id, puuid),
+    )
+    for rule in rules:
         _cur().execute(
-            "DELETE FROM match_rules WHERE match_id = ? AND puuid = ?",
-            (match_id, puuid),
+            "INSERT OR REPLACE INTO match_rules "
+            "(match_id, puuid, rule_name, severity) VALUES (?, ?, ?, ?)",
+            (match_id, puuid, rule.rule_name, rule.severity),
         )
-        for rule in rules:
-            _cur().execute(
-                "INSERT OR REPLACE INTO match_rules "
-                "(match_id, puuid, rule_name, severity) VALUES (?, ?, ?, ?)",
-                (match_id, puuid, rule.rule_name, rule.severity),
-            )
-    except Exception:
-        _conn().rollback()
-        raise
-    _conn().commit()
 
 
 @locked
@@ -510,7 +538,7 @@ def get_riot_matches() -> list[dict]:
     return [dict(zip(columns, row)) for row in _cur().fetchall()]
 
 
-@locked
+@in_transaction
 def merge_live_match_into(live_match_id: str, riot_match_id: str) -> None:
     riot_match_has_review = (
         _cur()
@@ -539,7 +567,6 @@ def merge_live_match_into(live_match_id: str, riot_match_id: str) -> None:
     )
     for table in ("features", "match_rules", "events", "matches"):
         _cur().execute(f"DELETE FROM {table} WHERE match_id = ?", (live_match_id,))
-    _conn().commit()
 
 
 @locked
@@ -563,7 +590,7 @@ def get_all_match_ids() -> list[tuple[str, str]]:
     return [(row[0], row[1]) for row in _cur().fetchall()]
 
 
-@locked
+@in_transaction
 def replace_match_rules(match_id: str, puuid: str, rules: list) -> None:
     _cur().execute(
         "DELETE FROM match_rules WHERE match_id = ? AND puuid = ?",
@@ -573,7 +600,6 @@ def replace_match_rules(match_id: str, puuid: str, rules: list) -> None:
         "INSERT OR REPLACE INTO match_rules (match_id, puuid, rule_name, severity) VALUES (?, ?, ?, ?)",
         [(match_id, puuid, rule.rule_name, rule.severity) for rule in rules],
     )
-    _conn().commit()
 
 
 @locked
@@ -600,7 +626,7 @@ def get_repeated_rules(
     return [dict(zip(columns, row)) for row in rows]
 
 
-@locked
+@in_transaction
 def save_review(review: dict) -> None:
     _cur().execute(
         "INSERT OR REPLACE INTO reviews (match_id, review, focus_rule, focus_text, coach_lines, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -613,7 +639,6 @@ def save_review(review: dict) -> None:
             review.get("created_at"),
         ),
     )
-    _conn().commit()
 
 
 @locked
@@ -639,16 +664,15 @@ def get_open_focus_item() -> dict | None:
     return dict(zip(columns, row))
 
 
-@locked
+@in_transaction
 def update_focus_item_status(focus_item_id: int, status: str, checked_match_id: str):
     _cur().execute(
         "UPDATE focus_items SET status = ?, checked_match_id = ? WHERE id = ?",
         (status, checked_match_id, focus_item_id),
     )
-    _conn().commit()
 
 
-@locked
+@in_transaction
 def insert_live_tip(tip: dict):
     _cur().execute(
         "INSERT INTO live_tips (match_id, game_time_seconds, summary, tip, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -660,7 +684,6 @@ def insert_live_tip(tip: dict):
             tip.get("created_at"),
         ),
     )
-    _conn().commit()
 
 
 CAPTURE_MARK_FIELDS = (
@@ -676,7 +699,7 @@ CAPTURE_MARK_FIELDS = (
 )
 
 
-@locked
+@in_transaction
 def insert_capture_mark(puuid: str, session_key: str | int, mark: dict):
     columns = ("session_key", "puuid", *CAPTURE_MARK_FIELDS, "created_at")
     values = (
@@ -690,7 +713,6 @@ def insert_capture_mark(puuid: str, session_key: str | int, mark: dict):
         f"INSERT OR REPLACE INTO capture_marks ({', '.join(columns)}) VALUES ({placeholders})",
         values,
     )
-    _conn().commit()
 
 
 @locked
@@ -859,22 +881,17 @@ def insert_rows(table: str, rows: list[dict]) -> None:
     )
 
 
-@locked
+@in_transaction
 def replace_timeline(match_id: str, timeline_rows: dict[str, list[dict]]) -> None:
-    try:
-        for name, (table, _) in TIMELINE_TABLES.items():
-            _cur().execute(f"DELETE FROM {table} WHERE match_id = ?", (match_id,))
-            rows = timeline_rows.get(name, [])
-            if name == "kills":
-                rows = [
-                    {**kill, "assisting_ids": json.dumps(kill["assisting_ids"])}
-                    for kill in rows
-                ]
-            insert_rows(table, rows)
-    except Exception:
-        _conn().rollback()
-        raise
-    _conn().commit()
+    for name, (table, _) in TIMELINE_TABLES.items():
+        _cur().execute(f"DELETE FROM {table} WHERE match_id = ?", (match_id,))
+        rows = timeline_rows.get(name, [])
+        if name == "kills":
+            rows = [
+                {**kill, "assisting_ids": json.dumps(kill["assisting_ids"])}
+                for kill in rows
+            ]
+        insert_rows(table, rows)
 
 
 @locked

@@ -21,9 +21,10 @@ export function tableColumns(table: string): string[] {
 }
 
 export function storedTablesText(): string {
-  return COACH_TABLES.map(
-    (table) => `${table}(${tableColumns(table).join(", ")})`,
-  ).join("\n");
+  return COACH_TABLES.map((table) => ({ table, columns: tableColumns(table) }))
+    .filter(({ columns }) => columns.length > 0)
+    .map(({ table, columns }) => `${table}(${columns.join(", ")})`)
+    .join("\n");
 }
 
 export function readTable(

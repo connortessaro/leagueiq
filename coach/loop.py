@@ -51,9 +51,10 @@ def process_finished_match(
             notify(f"Last focus '{previous_focus.rule_name}': {previous_outcome}")
         db.update_focus_item_status(previous_row["id"], previous_outcome, match_id)
 
-    problem = main_problem(match_row["puuid"])
-    main_problem_drill_this_game = main_problem_drill(problem, rules)
+    main_problem_drill_this_game = None
     try:
+        problem = main_problem(match_row["puuid"])
+        main_problem_drill_this_game = main_problem_drill(problem, rules)
         review = generate_review(
             match_summary,
             rules,
@@ -64,14 +65,13 @@ def process_finished_match(
             next_drill=main_problem_drill_this_game,
         )
     except Exception:
-        keep_watching_unfinished_drill(previous_focus, previous_outcome, match_id)
+        open_next_drill(
+            main_problem_drill_this_game, previous_focus, previous_outcome, match_id
+        )
         raise
 
     new_drill = main_problem_drill_this_game or review["focus"]
-    if new_drill is not None:
-        open_drill(match_id, new_drill["rule_name"], new_drill["text"])
-    else:
-        keep_watching_unfinished_drill(previous_focus, previous_outcome, match_id)
+    open_next_drill(new_drill, previous_focus, previous_outcome, match_id)
 
     db.save_review(
         {
@@ -104,6 +104,18 @@ def measured_features(match_id: str, puuid: str) -> set[str]:
     if riot_timeline_was_read:
         return stored | {"early_death"}
     return stored
+
+
+def open_next_drill(
+    new_drill: dict | None,
+    previous_focus: FocusItem | None,
+    previous_outcome: str | None,
+    match_id: str,
+) -> None:
+    if new_drill is not None:
+        open_drill(match_id, new_drill["rule_name"], new_drill["text"])
+    else:
+        keep_watching_unfinished_drill(previous_focus, previous_outcome, match_id)
 
 
 def keep_watching_unfinished_drill(
