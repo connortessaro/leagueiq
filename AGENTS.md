@@ -61,6 +61,7 @@ Run one Python test with `uv run pytest tests/test_focus.py -k name`. Run one UI
 
 - `storage/db.py` creates tables with `CREATE TABLE IF NOT EXISTS` in `init_db()`. There are no migration files.
 - To add a column to an existing table, add an `_ensure_column` call in `init_db()`, for example `_ensure_column("matches", "level_at_10 INTEGER")`. It runs `ALTER TABLE` once.
+- Every function in `storage/db.py` that writes carries `@in_transaction`, so it commits on its own. To make several writes succeed or fail together, wrap them in `with db.transaction():`. Do that for any new multi-step write, and make network calls before the block, not inside it.
 - The watcher runs `init_db()` at startup. The dashboard opens the file read-only and cannot migrate, so start the watcher or run a script once after a schema change.
 - After you change a feature or a rule, run `uv run python scripts/rebuild_features.py` so stored games match the new logic.
 

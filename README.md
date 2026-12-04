@@ -10,7 +10,7 @@ Most post-game tools show KDA, damage, and CS. LeagueIQ looks at when and how yo
 
 1. The watcher polls the League Live Client API every 5 seconds. While you play, it saves a snapshot every 30 seconds and records the win or loss from the game's own end event.
 2. About 30 seconds after the game ends, the watcher stores the game. Games under 15 minutes are dropped.
-3. If `RIOT_API_KEY` is set, the watcher looks up the finished game in the Riot API for up to 15 minutes. It retries every 30 seconds. If Riot never returns the game, it reviews the live capture instead.
+3. If `RIOT_API_KEY` is set, the watcher looks up the finished game in the Riot API for up to 15 minutes. It retries every 30 seconds. If Riot never returns the game, it reviews the live capture instead. If the Riot account lookup fails at startup, the watcher retries every minute between games.
 4. The watcher turns the timeline into numbers (levels and CS at 10 minutes, vision, deaths, where and how each death happened) and scores them against the rules in `rules/`.
 5. It grades the drill you were working on.
 6. It picks the next drill. The main problem is your most common death pattern over your last 10 Riot games: dying in lane, alone, outnumbered, in a teamfight, or in an even fight. If this game has no finding for that pattern, the LLM picks one finding from the game.
