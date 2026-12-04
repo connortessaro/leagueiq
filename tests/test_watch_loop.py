@@ -1,3 +1,4 @@
+import sqlite3
 from types import SimpleNamespace
 
 import pytest
@@ -565,3 +566,65 @@ def test_a_game_with_no_game_end_event_has_no_result(riot_setup, monkeypatch):
     play_one_game(loop, monkeypatch, events=None)
 
     assert recorder.match_summaries[0]["win"] is None
+
+
+def test_a_poll_that_raises_does_not_stop_the_watcher(clean_db, monkeypatch):
+    monkeypatch.delenv("RIOT_API_KEY", raising=False)
+    messages: list[str] = []
+    loop = WatchLoop(clean_db, "Me#1103", notify=messages.append)
+    polls = {"n": 0}
+
+    def live_game_that_breaks_once_then_is_interrupted():
+        polls["n"] += 1
+        if polls["n"] == 1:
+            raise RuntimeError("live client broke")
+        if polls["n"] == 3:
+            raise KeyboardInterrupt
+        return None
+
+    waits: list[float] = []
+    monkeypatch.setattr(
+        watch_loop_module.live_client,
+        "get_live_game",
+        live_game_that_breaks_once_then_is_interrupted,
+    )
+    monkeypatch.setattr(watch_loop_module.time, "sleep", waits.append)
+
+    with pytest.raises(KeyboardInterrupt):
+        loop.run()
+
+    assert polls["n"] == 3
+    assert waits == [watch_loop_module.POLL_SECONDS] * 2
+    assert any("live client broke" in message for message in messages)
+
+
+def test_a_game_that_fails_to_store_is_stored_and_reviewed_once_later(
+    riot_setup, monkeypatch
+):
+    loop, fake_riot, recorder, clock, messages = riot_setup
+    monkeypatch.delenv("RIOT_API_KEY")
+    loop.connect_riot_account()
+    database = {"locked": True}
+    real_insert_match = watch_loop_module.db.insert_match
+
+    def insert_match_unless_locked(match):
+        if database["locked"]:
+            raise sqlite3.OperationalError("database is locked")
+        return real_insert_match(match)
+
+    monkeypatch.setattr(watch_loop_module.db, "insert_match", insert_match_unless_locked)
+
+    local_puuid = play_one_game(loop, monkeypatch)
+
+    assert stored_live_champions() == []
+    assert reviewed_match_ids() == []
+    assert any("database is locked" in message for message in messages)
+
+    database["locked"] = False
+    for _ in range(3):
+        clock.advance(watch_loop_module.POLL_SECONDS)
+        loop.poll(local_puuid)
+
+    assert stored_live_champions() == ["Jhin"]
+    assert len(reviewed_match_ids()) == 1
+    assert len(recorder.match_summaries) == 1
