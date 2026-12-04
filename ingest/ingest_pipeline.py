@@ -54,17 +54,17 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
     if checkpoints is not None:
         formatted_match.update(checkpoints)
 
-    db.insert_match(formatted_match)
-    store_timeline(match, timeline)
-
     participant_id = get_participant_id(match, puuid)
     if participant_id is None:
         return False
 
     events = format_match_events(timeline, int(participant_id), puuid)
 
-    for event in events:
-        db.insert_event(event)
+    with db.transaction():
+        db.insert_match(formatted_match)
+        store_timeline(match, timeline)
+        for event in events:
+            db.insert_event(event)
 
     merge_live_duplicates()
     return True

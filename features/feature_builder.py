@@ -218,9 +218,10 @@ def event_features(event: dict) -> dict | None:
 
 
 def build_features(match_id: str, puuid: str) -> int:
-    if db.features_exist(match_id, puuid):
-        return 0
-    features = extract_features(match_id, puuid)
-    for feature in features:
-        db.insert_feature(feature)
+    with db.transaction():
+        if db.features_exist(match_id, puuid):
+            return 0
+        features = extract_features(match_id, puuid)
+        for feature in features:
+            db.insert_feature(feature)
     return len(features)
