@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 import ingest.ingest_pipeline as pipeline
@@ -230,3 +232,19 @@ def test_a_second_backfill_stores_and_fetches_nothing(temp_db, fake_riot):
 
     assert pipeline.backfill_timelines() == []
     assert fake_riot.fetched_match_ids == []
+
+
+def test_a_failed_timeline_inside_a_transaction_undoes_only_its_own_rows(temp_db):
+    match = make_riot_match("NA1_1", PUUID, "Jhin", GAME_END_MS)
+    broken_frame = {"match_id": "NA1_1", "minute": 0, "participant_id": None}
+
+    with db.transaction():
+        db.insert_match({"match_id": "NA1_1", "puuid": PUUID})
+        with pytest.raises(sqlite3.IntegrityError):
+            db.replace_timeline(
+                "NA1_1",
+                {"participants": format_participants(match), "frames": [broken_frame]},
+            )
+
+    assert db.get_match("NA1_1", PUUID) is not None
+    assert db.get_timeline("NA1_1")["participants"] == []

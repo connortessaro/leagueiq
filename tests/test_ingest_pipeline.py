@@ -227,3 +227,77 @@ def test_stored_riot_game_has_its_level_at_10(temp_db, monkeypatch):
 
     assert stored is not None
     assert stored["level_at_10"] == 8
+
+
+def give_the_game_dragon_events(monkeypatch, timestamps):
+    monkeypatch.setattr(
+        pipeline,
+        "format_match_events",
+        lambda timeline, participant_id, puuid: [
+            {
+                "match_id": "NA1_NEW",
+                "puuid": puuid,
+                "timestamp": timestamp,
+                "event_type": "DRAGON_PARTICIPATION",
+                "participant_id": participant_id,
+            }
+            for timestamp in timestamps
+        ],
+    )
+
+
+def test_a_game_whose_timeline_fails_to_store_is_ingested_again_later(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.publish(
+        make_riot_match("NA1_NEW", RIOT_PUUID, "Jhin", ended_after_capture_start())
+    )
+    give_the_game_dragon_events(monkeypatch, [600_000])
+    real_store_timeline = pipeline.store_timeline
+
+    def fail_to_store_timeline(match, timeline):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(pipeline, "store_timeline", fail_to_store_timeline)
+
+    with pytest.raises(RuntimeError):
+        pipeline.ingest_single_match("NA1_NEW", RIOT_PUUID, ranked_only=False)
+
+    assert db.get_match("NA1_NEW", RIOT_PUUID) is None
+
+    monkeypatch.setattr(pipeline, "store_timeline", real_store_timeline)
+
+    assert pipeline.ingest_single_match("NA1_NEW", RIOT_PUUID, ranked_only=False) is True
+    assert db.get_match("NA1_NEW", RIOT_PUUID) is not None
+    assert db.get_events("NA1_NEW", RIOT_PUUID)
+    assert db.has_timeline("NA1_NEW")
+
+
+def test_a_failed_event_insert_leaves_no_row_of_the_game(temp_db, monkeypatch):
+    from tests.riot_fakes import make_riot_match
+
+    fake_riot = install_fake_riot(monkeypatch)
+    fake_riot.publish(
+        make_riot_match("NA1_NEW", RIOT_PUUID, "Jhin", ended_after_capture_start())
+    )
+    give_the_game_dragon_events(monkeypatch, [600_000, 900_000])
+    real_insert_event = db.insert_event
+    inserted_events = []
+
+    def fail_on_second_event(event):
+        if inserted_events:
+            raise RuntimeError("disk full")
+        real_insert_event(event)
+        inserted_events.append(event)
+
+    monkeypatch.setattr(db, "insert_event", fail_on_second_event)
+
+    with pytest.raises(RuntimeError):
+        pipeline.ingest_single_match("NA1_NEW", RIOT_PUUID, ranked_only=False)
+
+    assert inserted_events
+    assert db.get_match("NA1_NEW", RIOT_PUUID) is None
+    assert db.get_events("NA1_NEW", RIOT_PUUID) == []
+    assert db.get_timeline("NA1_NEW")["participants"] == []
+    assert not db.has_timeline("NA1_NEW")
