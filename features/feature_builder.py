@@ -166,55 +166,29 @@ def timeline_features(match_id: str, puuid: str) -> list[dict]:
     ]
 
 
+FEATURE_FOR_EVENT_TYPE = {
+    "EARLY_DEATH": ("early_death", 1),
+    "DRAGON_PARTICIPATION": ("dragon_participation", 1),
+    "MISSED_DRAGON": ("dragon_participation", 0),
+    "RIFT_HERALD_PARTICIPATION": ("herald_participation", 1),
+    "MISSED_RIFT_HERALD": ("herald_participation", 0),
+    "BARON_PARTICIPATION": ("baron_participation", 1),
+    "MISSED_BARON": ("baron_participation", 0),
+    "STRUCTURE_PARTICIPATION": ("structure_participation", 1),
+    "MISSED_STRUCTURE": ("structure_participation", 0),
+}
+
+
 def event_features(event: dict) -> dict | None:
-    feature_name = None
-    feature_value = 0
-    if event["event_type"] == "DRAGON_PARTICIPATION":
-        feature_name = "dragon_participation"
-        feature_value = 1
-        return {
-            "feature_name": feature_name,
-            "feature_value": feature_value,
-            "match_id": event["match_id"],
-            "puuid": event["puuid"],
-        }
-    if event["event_type"] == "RIFT_HERALD_PARTICIPATION":
-        feature_name = "herald_participation"
-        feature_value = 1
-        return {
-            "feature_name": feature_name,
-            "feature_value": feature_value,
-            "match_id": event["match_id"],
-            "puuid": event["puuid"],
-        }
-    if event["event_type"] == "BARON_PARTICIPATION":
-        feature_name = "baron_participation"
-        feature_value = 1
-        return {
-            "feature_name": feature_name,
-            "feature_value": feature_value,
-            "match_id": event["match_id"],
-            "puuid": event["puuid"],
-        }
-    if event["event_type"] == "EARLY_DEATH":
-        feature_name = "early_death"
-        feature_value = 1
-        return {
-            "feature_name": feature_name,
-            "feature_value": feature_value,
-            "match_id": event["match_id"],
-            "puuid": event["puuid"],
-        }
-    if event["event_type"] == "STRUCTURE_PARTICIPATION":
-        feature_name = "structure_participation"
-        feature_value = 1
-        return {
-            "feature_name": feature_name,
-            "feature_value": feature_value,
-            "match_id": event["match_id"],
-            "puuid": event["puuid"],
-        }
-    return None
+    if event["event_type"] not in FEATURE_FOR_EVENT_TYPE:
+        return None
+    feature_name, feature_value = FEATURE_FOR_EVENT_TYPE[event["event_type"]]
+    return {
+        "feature_name": feature_name,
+        "feature_value": feature_value,
+        "match_id": event["match_id"],
+        "puuid": event["puuid"],
+    }
 
 
 def build_features(match_id: str, puuid: str) -> int:
