@@ -188,7 +188,10 @@ class WatchLoop:
     def row_ready_for_review(self, lookup: PendingRiotLookup, now: float) -> dict | None:
         try:
             riot_match_id = find_finished_riot_match(
-                lookup.riot_puuid, lookup.champion_name, lookup.capture_started_ms
+                lookup.riot_puuid,
+                lookup.champion_name,
+                lookup.capture_started_ms,
+                lookup.live_row["match_date"],
             )
         except RiotKeyRejected:
             self.notify(RIOT_KEY_REJECTED_MESSAGE)

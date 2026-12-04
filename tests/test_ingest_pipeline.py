@@ -53,6 +53,7 @@ def test_ingest_single_match_returns_true_for_already_ingested(temp_db, monkeypa
 
 
 CAPTURE_STARTED_MS = 1_700_000_000_000
+CAPTURE_ENDED_MS = CAPTURE_STARTED_MS + 31 * 60 * 1000
 RIOT_PUUID = "riot-puuid-me"
 
 
@@ -76,7 +77,9 @@ def test_find_finished_match_rejects_a_game_that_ended_before_capture(temp_db, m
         make_riot_match("NA1_OLD", RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS - 60_000)
     )
 
-    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+    found = pipeline.find_finished_riot_match(
+        RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS, CAPTURE_ENDED_MS
+    )
 
     assert found is None
     assert db.get_match("NA1_OLD", RIOT_PUUID) is None
@@ -90,7 +93,9 @@ def test_find_finished_match_rejects_a_different_champion(temp_db, monkeypatch):
         make_riot_match("NA1_OTHER", RIOT_PUUID, "Caitlyn", ended_after_capture_start())
     )
 
-    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+    found = pipeline.find_finished_riot_match(
+        RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS, CAPTURE_ENDED_MS
+    )
 
     assert found is None
     assert db.get_match("NA1_OTHER", RIOT_PUUID) is None
@@ -107,7 +112,9 @@ def test_find_finished_match_stores_the_matching_game_with_full_riot_data(temp_d
         make_riot_match("NA1_NEW", RIOT_PUUID, "Jhin", ended_after_capture_start())
     )
 
-    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+    found = pipeline.find_finished_riot_match(
+        RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS, CAPTURE_ENDED_MS
+    )
 
     assert found == "NA1_NEW"
     stored = db.get_match("NA1_NEW", RIOT_PUUID)
@@ -127,7 +134,7 @@ def test_find_finished_match_matches_display_names_to_riot_names(temp_db, monkey
     )
 
     found = pipeline.find_finished_riot_match(
-        RIOT_PUUID, "Miss Fortune", CAPTURE_STARTED_MS
+        RIOT_PUUID, "Miss Fortune", CAPTURE_STARTED_MS, CAPTURE_ENDED_MS
     )
 
     assert found == "NA1_MF"
@@ -137,7 +144,9 @@ def test_find_finished_match_returns_none_while_riot_has_not_published(temp_db, 
     fake_riot = install_fake_riot(monkeypatch)
     fake_riot.newest_first = ["NA1_NOT_READY"]
 
-    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+    found = pipeline.find_finished_riot_match(
+        RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS, CAPTURE_ENDED_MS
+    )
 
     assert found is None
 
@@ -151,7 +160,9 @@ def test_find_finished_match_does_not_refetch_stored_matches(temp_db, monkeypatc
     )
     db.insert_match(make_match("NA1_STORED", RIOT_PUUID))
 
-    found = pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+    found = pipeline.find_finished_riot_match(
+        RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS, CAPTURE_ENDED_MS
+    )
 
     assert found is None
     assert fake_riot.fetched_match_ids == []
@@ -174,7 +185,9 @@ def test_ingesting_a_riot_game_removes_the_live_copy_of_it(temp_db, monkeypatch)
         )
     )
 
-    pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+    pipeline.find_finished_riot_match(
+        RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS, CAPTURE_ENDED_MS
+    )
 
     assert db.get_match("LIVE_1", "local:me#1103") is None
     assert db.get_match("NA1_NEW", RIOT_PUUID) is not None
@@ -209,7 +222,9 @@ def test_live_copy_is_merged_only_after_the_riot_events_are_stored(temp_db, monk
 
     monkeypatch.setattr(pipeline, "merge_live_duplicates", record_events_then_merge)
 
-    pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+    pipeline.find_finished_riot_match(
+        RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS, CAPTURE_ENDED_MS
+    )
 
     assert events_seen_at_merge == [1]
 
@@ -222,7 +237,9 @@ def test_stored_riot_game_has_its_level_at_10(temp_db, monkeypatch):
         make_riot_match("NA1_NEW", RIOT_PUUID, "Jhin", ended_after_capture_start())
     )
 
-    pipeline.find_finished_riot_match(RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS)
+    pipeline.find_finished_riot_match(
+        RIOT_PUUID, "Jhin", CAPTURE_STARTED_MS, CAPTURE_ENDED_MS
+    )
     stored = db.get_match("NA1_NEW", RIOT_PUUID)
 
     assert stored is not None
