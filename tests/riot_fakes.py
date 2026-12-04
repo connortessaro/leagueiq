@@ -152,6 +152,7 @@ class FakeRiotApi:
         self.matches: dict[str, dict] = {}
         self.newest_first: list[str] = []
         self.fetched_match_ids: list[str] = []
+        self.account_requests = 0
         self.error: Exception | None = None
 
     def publish(self, match: dict) -> None:
@@ -160,6 +161,7 @@ class FakeRiotApi:
         self.newest_first.insert(0, match_id)
 
     def fetch_puuid(self, game_name, tag_line):
+        self.account_requests += 1
         self.raise_error_if_set()
         return self.puuid
 
