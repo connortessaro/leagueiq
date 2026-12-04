@@ -204,7 +204,7 @@ def test_live_copy_is_merged_only_after_the_riot_events_are_stored(temp_db, monk
     monkeypatch.setattr(
         pipeline,
         "format_match_events",
-        lambda timeline, participant_id, puuid: [
+        lambda timeline, participant_id, team_id, puuid: [
             {
                 "match_id": "NA1_NEW",
                 "puuid": puuid,
@@ -250,7 +250,7 @@ def give_the_game_dragon_events(monkeypatch, timestamps):
     monkeypatch.setattr(
         pipeline,
         "format_match_events",
-        lambda timeline, participant_id, puuid: [
+        lambda timeline, participant_id, team_id, puuid: [
             {
                 "match_id": "NA1_NEW",
                 "puuid": puuid,

@@ -9,6 +9,7 @@ from ingest.formatters import (
     format_match,
     extract_timeline_checkpoints,
     get_participant_id,
+    get_team_id,
     format_match_events,
     format_champion_kills,
     format_item_purchases,
@@ -56,10 +57,11 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
         formatted_match.update(checkpoints)
 
     participant_id = get_participant_id(match, puuid)
-    if participant_id is None:
+    team_id = get_team_id(match, puuid)
+    if participant_id is None or team_id is None:
         return False
 
-    events = format_match_events(timeline, int(participant_id), puuid)
+    events = format_match_events(timeline, int(participant_id), team_id, puuid)
 
     with db.transaction():
         db.insert_match(formatted_match)

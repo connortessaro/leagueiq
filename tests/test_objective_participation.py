@@ -131,6 +131,20 @@ def test_objectives_only_the_enemy_took_leave_the_game_unmeasured(
     assert objective_rules(rules) == set()
 
 
+def test_a_dragon_the_enemy_took_still_counts_when_the_player_assisted(
+    fresh_db, monkeypatch
+):
+    rules = rules_after_ingesting(
+        monkeypatch,
+        [
+            monster_kill("DRAGON", ENEMY, ENEMY_TEAM, assisting_ids=[ME]),
+            monster_kill("DRAGON", ALLY, MY_TEAM),
+        ],
+    )
+
+    assert "Low Dragon Participation" in rules
+
+
 def test_dragons_the_team_took_without_the_player_do_not_lower_the_count(
     fresh_db, monkeypatch
 ):

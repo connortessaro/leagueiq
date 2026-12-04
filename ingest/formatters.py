@@ -10,7 +10,51 @@ def get_participant_id(match: dict, puuid: str) -> str | None:
     return None
 
 
-def format_match_events(timeline: dict, participant_id: int, puuid: str) -> list[dict]:
+def get_team_id(match: dict, puuid: str) -> int | None:
+    for p in match["info"]["participants"]:
+        if p["puuid"] == puuid:
+            return p["teamId"]
+    return None
+
+
+MONSTER_EVENT_TYPES = {
+    "DRAGON": ("DRAGON_PARTICIPATION", "MISSED_DRAGON"),
+    "RIFTHERALD": ("RIFT_HERALD_PARTICIPATION", "MISSED_RIFT_HERALD"),
+    "BARON_NASHOR": ("BARON_PARTICIPATION", "MISSED_BARON"),
+}
+STRUCTURE_EVENT_TYPES = ("STRUCTURE_PARTICIPATION", "MISSED_STRUCTURE")
+
+
+def took_part(event: dict, participant_id: int) -> bool:
+    return event["killerId"] == participant_id or participant_id in event.get(
+        "assistingParticipantIds", []
+    )
+
+
+def objective_event_type(
+    event: dict, participant_id: int, team_id: int
+) -> str | None:
+    if event["type"] == "BUILDING_KILL":
+        participated_type, missed_type = STRUCTURE_EVENT_TYPES
+        team_took_it = event["teamId"] != team_id
+    elif (
+        event["type"] == "ELITE_MONSTER_KILL"
+        and event["monsterType"] in MONSTER_EVENT_TYPES
+    ):
+        participated_type, missed_type = MONSTER_EVENT_TYPES[event["monsterType"]]
+        team_took_it = event["killerTeamId"] == team_id
+    else:
+        return None
+    if took_part(event, participant_id):
+        return participated_type
+    if team_took_it:
+        return missed_type
+    return None
+
+
+def format_match_events(
+    timeline: dict, participant_id: int, team_id: int, puuid: str
+) -> list[dict]:
 
     events_list = []
     for frame in timeline["info"]["frames"]:
@@ -20,21 +64,8 @@ def format_match_events(timeline: dict, participant_id: int, puuid: str) -> list
             if event["type"] == "CHAMPION_KILL":
                 if event["timestamp"] < 600000 and event["victimId"] == participant_id:
                     event_type = "EARLY_DEATH"
-            elif event["type"] == "BUILDING_KILL":
-                if event["killerId"] == participant_id or participant_id in event.get(
-                    "assistingParticipantIds", []
-                ):
-                    event_type = "STRUCTURE_PARTICIPATION"
-            elif event["type"] == "ELITE_MONSTER_KILL":
-                if event["killerId"] == participant_id or participant_id in event.get(
-                    "assistingParticipantIds", []
-                ):
-                    if event["monsterType"] == "DRAGON":
-                        event_type = "DRAGON_PARTICIPATION"
-                    if event["monsterType"] == "BARON_NASHOR":
-                        event_type = "BARON_PARTICIPATION"
-                    if event["monsterType"] == "RIFT_HERALD":
-                        event_type = "RIFT_HERALD_PARTICIPATION"
+            else:
+                event_type = objective_event_type(event, participant_id, team_id)
 
             if event_type is None:
                 continue
