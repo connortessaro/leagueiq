@@ -2,17 +2,14 @@ from rules.types import RuleType
 
 
 def build_match_report(rules: list[RuleType], isWin: bool) -> str:
-    """
-    Builds a human-readable CLI report from rule results.
-    This function does not compute logic — it only formats output.
-    """
 
     if not rules:
         return "No major issues detected in this match."
 
-    # sort rules by severity (highest impact first)
     rules_sorted = rules
-    if isWin:
+    if isWin is None:
+        pass
+    elif isWin:
         rules_sorted = [rule for rule in rules_sorted if rule.severity >= 3]
     rules_sorted = sorted(rules_sorted, key=lambda r: r.severity, reverse=True)
 
@@ -21,6 +18,7 @@ def build_match_report(rules: list[RuleType], isWin: bool) -> str:
         "Economy": [],
         "Objectives": [],
         "Combat": [],
+        "Survival": [],
         "Vision": [],
         "Other": [],
     }
@@ -32,10 +30,12 @@ def build_match_report(rules: list[RuleType], isWin: bool) -> str:
     report_lines: list[str] = []
 
     report_lines.append("=== Match Autopsy Report ===\n")
-    if isWin:
+    if isWin is True:
         report_lines.append("Match Result: Victory\n")
-    else:
+    elif isWin is False:
         report_lines.append("Match Result: Defeat\n")
+    else:
+        report_lines.append("Match Result: Unknown (captured live)\n")
 
     for section, rules_in_section in sections.items():
         if not rules_in_section:
@@ -56,17 +56,10 @@ def build_match_report(rules: list[RuleType], isWin: bool) -> str:
 
 
 def format_rule(rule: RuleType) -> str:
-    """
-    Formats a single rule into a CLI-friendly bullet point.
-    """
     return f"• {rule.message} (severity {rule.severity})"
 
 
 def categorize_rule(rule_name: str) -> str:
-    """
-    Simple rule categorization based on naming.
-    Keeps report readable without tight coupling.
-    """
 
     name = rule_name.lower()
 
@@ -80,14 +73,13 @@ def categorize_rule(rule_name: str) -> str:
         return "Combat"
     if "vision" in name:
         return "Vision"
+    if "deaths" in name:
+        return "Survival"
 
     return "Other"
 
 
 def overall_severity(rules: list[RuleType]) -> str:
-    """
-    Computes a simple overall match impact level.
-    """
 
     if not rules:
         return "None"
