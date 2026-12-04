@@ -1,9 +1,16 @@
 import storage.db as db
+from rules.registry import FAMILIES_BY_FEATURE, TIMELINE_FAMILIES
 from rules.types import RuleType
+
+LEVEL_6_XP = 2400
+LEVEL_7_XP = 3180
 
 
 def evaluate_rules(match_id: str, puuid: str) -> list[RuleType]:
-    features = db.get_features(match_id, puuid)
+    return rules_for_features(db.get_features(match_id, puuid))
+
+
+def rules_for_features(features: list[dict]) -> list[RuleType]:
     curr_rules = []
 
     early_game_rules = early_game_check(features)
@@ -17,75 +24,51 @@ def evaluate_rules(match_id: str, puuid: str) -> list[RuleType]:
     curr_rules += damage_rules
     vision_rules = vision_check(features)
     curr_rules += vision_rules
+    curr_rules += timeline_check(features)
     return curr_rules
+
+
+def timeline_check(features: list[dict]) -> list[RuleType]:
+    timeline_families = {family.feature_name: family for family in TIMELINE_FAMILIES}
+    return [
+        timeline_families[feature["feature_name"]].score(feature["feature_value"])
+        for feature in features
+        if feature["feature_name"] in timeline_families
+    ]
 
 
 def early_game_check(features: list[dict]) -> list[RuleType]:
     triggered_rules: list[RuleType] = []
+    early_death_count = 0
     for feature in features:
         feature_name = feature["feature_name"]
         feature_value = feature["feature_value"]
 
         if feature_name == "early_death":
-            rule = None
-            if feature_value > 1:
-                rule = RuleType(
-                    rule_name="Early Deaths",
-                    message="Player died more than once in the early game.",
-                    severity=4,
-                )
-            else:
-                rule = RuleType(
-                    rule_name="Early Death",
-                    message="Player died once in the early game.",
-                    severity=3,
-                )
-            triggered_rules.append(rule)
+            early_death_count += feature_value
         elif feature_name == "cs_at_10":
-            rule = None
-
-            if feature_value >= 70:
-                rule = RuleType(
-                    rule_name="Good Early CS",
-                    message="Player had good creep score at 10 minutes.",
-                    severity=1,
-                )
-            elif feature_value >= 50 and feature_value < 70:
-                rule = RuleType(
-                    rule_name="Decent Early CS",
-                    message="Player had average creep score at 10 minutes.",
-                    severity=2,
-                )
-            elif feature_value < 50:
-                rule = RuleType(
-                    rule_name="Poor Early CS",
-                    message="Player had poor creep score at 10 minutes.",
-                    severity=4,
-                )
-            triggered_rules.append(rule)
+            triggered_rules.append(FAMILIES_BY_FEATURE["cs_at_10"].score(feature_value))
         elif feature_name == "gold_diff_at_15":
             gold_diff_at_15 = feature_value
-            rule = None
-
             if gold_diff_at_15 >= 600:
                 rule = RuleType(
                     rule_name="Strong Gold Lead",
                     message="Player had a strong gold lead at 15 minutes.",
                     severity=1,
                 )
-            elif gold_diff_at_15 >= 0 and gold_diff_at_15 < 600:
+            elif gold_diff_at_15 >= 0:
                 rule = RuleType(
                     rule_name="Slight Gold Lead",
                     message="Player had a slight gold lead at 15 minutes.",
                     severity=2,
                 )
-            elif gold_diff_at_15 > -600 and gold_diff_at_15 < 0:
+            elif gold_diff_at_15 > -600:
                 rule = RuleType(
                     rule_name="Slight Gold Deficit",
                     message="Player had a slight gold deficit at 15 minutes.",
                     severity=3,
                 )
-            elif gold_diff_at_15 < -600:
+            else:
                 rule = RuleType(
                     rule_name="Significant Gold Deficit",
                     message="Player had a significant gold deficit at 15 minutes.",
@@ -94,27 +77,30 @@ def early_game_check(features: list[dict]) -> list[RuleType]:
             triggered_rules.append(rule)
         elif feature_name == "xp_at_10":
             xp_at_10 = feature_value
-            rule = None
-
-            if xp_at_10 >= 5000:
+            if xp_at_10 >= LEVEL_7_XP:
                 rule = RuleType(
                     rule_name="Good Early XP",
                     message="Player had good experience at 10 minutes.",
                     severity=1,
                 )
-            elif xp_at_10 >= 4000:
+            elif xp_at_10 >= LEVEL_6_XP:
                 rule = RuleType(
                     rule_name="Decent Early XP",
                     message="Player had average experience at 10 minutes.",
                     severity=2,
                 )
-            elif xp_at_10 < 4000:
+            else:
                 rule = RuleType(
                     rule_name="Poor Early XP",
                     message="Player had poor experience at 10 minutes.",
                     severity=4,
                 )
             triggered_rules.append(rule)
+        elif feature_name == "level_at_10":
+            triggered_rules.append(FAMILIES_BY_FEATURE["level_at_10"].score(feature_value))
+
+    if early_death_count >= 1:
+        triggered_rules.append(FAMILIES_BY_FEATURE["early_death"].score(early_death_count))
     return triggered_rules
 
 
@@ -124,29 +110,27 @@ def economy_check(features: list[dict]) -> list[RuleType]:
     for feature in features:
         feature_name = feature["feature_name"]
 
-        if feature_name == "gold_per_min":  # check if makes sense
+        if feature_name == "gold_per_min":
             gpm = feature["feature_value"]
-            rule = None
-
             if gpm >= 400:
                 rule = RuleType(
                     rule_name="Excellent Gold Income",
                     message="Player had excellent gold income per minute.",
                     severity=1,
                 )
-            elif gpm >= 300 and gpm < 400:
+            elif gpm >= 300:
                 rule = RuleType(
                     rule_name="Good Gold Income",
                     message="Player had good gold income per minute.",
                     severity=2,
                 )
-            elif gpm >= 200 and gpm < 300:
+            elif gpm >= 200:
                 rule = RuleType(
                     rule_name="Average Gold Income",
                     message="Player had average gold income per minute.",
                     severity=3,
                 )
-            elif gpm < 200:
+            else:
                 rule = RuleType(
                     rule_name="Poor Gold Income",
                     message="Player had poor gold income per minute.",
@@ -157,7 +141,6 @@ def economy_check(features: list[dict]) -> list[RuleType]:
 
 
 def objective_check(features: list[dict]) -> list[RuleType]:
-    # aggregate counts of objective participation
     counts = {}
 
     for feature in features:
@@ -172,9 +155,8 @@ def objective_check(features: list[dict]) -> list[RuleType]:
 
     triggered_rules: list[RuleType] = []
 
-    # dragon rules
     dragon_count = None
-    if "dragon_participation" in counts: # check if dragon feature exists
+    if "dragon_participation" in counts:
         dragon_count = counts["dragon_participation"]
 
     if dragon_count is None:
@@ -212,7 +194,6 @@ def objective_check(features: list[dict]) -> list[RuleType]:
             )
         )
 
-    # herald rules
     herald_count = None
 
     if 'herald_participation' in counts:
@@ -260,7 +241,6 @@ def objective_check(features: list[dict]) -> list[RuleType]:
             )
         )
 
-    # structure rules
     structure_count = None
     if 'structure_participation' in counts:
         structure_count = counts['structure_participation']
@@ -295,62 +275,62 @@ def combat_stat_check(features: list[dict]) -> list[RuleType]:
 
         if feature["feature_name"] == "kill_participation":
             kp = feature["feature_value"]
-            rule = None
-
-            if kp >= 70:
+            if kp >= 0.7:
                 rule = RuleType(
                     rule_name="Excellent Kill Participation",
                     message="Player had excellent kill participation.",
                     severity=1,
                 )
-            elif kp >= 50 and kp < 70:
+            elif kp >= 0.5:
                 rule = RuleType(
                     rule_name="Good Kill Participation",
                     message="Player had good kill participation.",
                     severity=2,
                 )
-            elif kp >= 30 and kp < 50:
+            elif kp >= 0.3:
                 rule = RuleType(
                     rule_name="Average Kill Participation",
                     message="Player had average kill participation.",
                     severity=3,
                 )
-            elif kp < 30:
+            else:
                 rule = RuleType(
                     rule_name="Poor Kill Participation",
                     message="Player had poor kill participation.",
                     severity=4,
                 )
             triggered_rules.append(rule)
+        elif feature["feature_name"] == "deaths_per_10_min":
+            triggered_rules.append(
+                FAMILIES_BY_FEATURE["deaths_per_10_min"].score(feature["feature_value"])
+            )
         elif feature["feature_name"] == "damage_per_min":
             dpm = feature["feature_value"]
-            rule = None
-
             if dpm < 300:
                 rule = RuleType(
                     rule_name="Low Damage Output",
                     message="Player had low damage per minute.",
                     severity=5,
                 )
-            elif dpm >= 300 and dpm < 450:
+            elif dpm < 450:
                 rule = RuleType(
                     rule_name="Below Average Damage Output",
                     message="Player had below average damage per minute.",
                     severity=4,
                 )
-            elif dpm >= 450 and dpm < 650:
+            elif dpm < 650:
                 rule = RuleType(
                     rule_name="Average Damage Output",
                     message="Player had average damage per minute.",
                     severity=3,
                 )
-            elif dpm >= 650 and dpm < 850:
+            elif dpm < 850:
                 rule = RuleType(
                     rule_name="High Damage Output",
                     message="Player had high damage per minute.",
                     severity=1,
                 )
-            elif dpm >= 850:
+            else:
                 rule = RuleType(
                     rule_name="Very High Damage Output",
                     message="Player had very high damage per minute.",
@@ -367,38 +347,7 @@ def vision_check(features: list[dict]) -> list[RuleType]:
         feature_name = feature["feature_name"]
 
         if feature["feature_name"] == "vision_score_per_min":
-            vspm = feature["feature_value"]
-            rule = None
-
-            if vspm >= 1.6:
-                rule = RuleType(
-                    rule_name="Excellent Vision Control",
-                    message="Player had excellent vision score per minute.",
-                    severity=1,
-                )
-            elif vspm >= 1.2:
-                rule = RuleType(
-                    rule_name="Good Vision Control",
-                    message="Player had good vision score per minute.",
-                    severity=2,
-                )
-            elif vspm >= 0.6:
-                rule = RuleType(
-                    rule_name="Average Vision Control",
-                    message="Player had average vision score per minute.",
-                    severity=3,
-                )
-            elif vspm >= 0.4:
-                rule = RuleType(
-                    rule_name="Poor Vision Control",
-                    message="Player had poor vision score per minute.",
-                    severity=4,
-                )
-            else:
-                rule = RuleType(
-                    rule_name="Very Poor Vision Control",
-                    message="Player had very poor vision score per minute.",
-                    severity=5,
-                )
-            triggered_rules.append(rule)
+            triggered_rules.append(
+                FAMILIES_BY_FEATURE["vision_score_per_min"].score(feature["feature_value"])
+            )
     return triggered_rules

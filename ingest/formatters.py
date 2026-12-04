@@ -1,48 +1,84 @@
-from typing import Counter
 import storage.db as db
 
 
 def get_participant_id(match: dict, puuid: str) -> str | None:
     participants = match["info"]["participants"]
-    
+
     for p in participants:
         if p["puuid"] == puuid:
             return str(p["participantId"])
-    return None 
+    return None
 
 
-def format_match_events(timeline: dict, participant_id: int, puuid: str) -> list[dict]:
+def get_team_id(match: dict, puuid: str) -> int | None:
+    for p in match["info"]["participants"]:
+        if p["puuid"] == puuid:
+            return p["teamId"]
+    return None
+
+
+MONSTER_EVENT_TYPES = {
+    "DRAGON": ("DRAGON_PARTICIPATION", "MISSED_DRAGON"),
+    "RIFTHERALD": ("RIFT_HERALD_PARTICIPATION", "MISSED_RIFT_HERALD"),
+    "BARON_NASHOR": ("BARON_PARTICIPATION", "MISSED_BARON"),
+}
+STRUCTURE_EVENT_TYPES = ("STRUCTURE_PARTICIPATION", "MISSED_STRUCTURE")
+
+
+def took_part(event: dict, participant_id: int) -> bool:
+    return event["killerId"] == participant_id or participant_id in event.get(
+        "assistingParticipantIds", []
+    )
+
+
+def objective_event_type(
+    event: dict, participant_id: int, team_id: int
+) -> str | None:
+    if event["type"] == "BUILDING_KILL":
+        participated_type, missed_type = STRUCTURE_EVENT_TYPES
+        team_took_it = event["teamId"] != team_id
+    elif (
+        event["type"] == "ELITE_MONSTER_KILL"
+        and event["monsterType"] in MONSTER_EVENT_TYPES
+    ):
+        participated_type, missed_type = MONSTER_EVENT_TYPES[event["monsterType"]]
+        team_took_it = event["killerTeamId"] == team_id
+    else:
+        return None
+    if took_part(event, participant_id):
+        return participated_type
+    if team_took_it:
+        return missed_type
+    return None
+
+
+def format_match_events(
+    timeline: dict, participant_id: int, team_id: int, puuid: str
+) -> list[dict]:
 
     events_list = []
     for frame in timeline["info"]["frames"]:
-        events = frame["events"] 
-        for event in events:    
+        events = frame["events"]
+        for event in events:
             event_type = None
             if event["type"] == "CHAMPION_KILL":
                 if event["timestamp"] < 600000 and event["victimId"] == participant_id:
                     event_type = "EARLY_DEATH"
-            elif event["type"] == "BUILDING_KILL":
-                if event["killerId"] == participant_id or participant_id in event.get("assistingParticipantIds", []):
-                    event_type = "STRUCTURE_PARTICIPATION"
-            elif event["type"] == "ELITE_MONSTER_KILL":
-                if event["killerId"] == participant_id or participant_id in event.get("assistingParticipantIds", []):
-                    if event["monsterType"] == "DRAGON":
-                        event_type = "DRAGON_PARTICIPATION"
-                    if event["monsterType"] == "BARON_NASHOR":
-                        event_type = "BARON_PARTICIPATION"
-                    if event["monsterType"] == "RIFT_HERALD":
-                        event_type = "RIFT_HERALD_PARTICIPATION"
+            else:
+                event_type = objective_event_type(event, participant_id, team_id)
 
             if event_type is None:
                 continue
-            print(f"formatted event: {event_type} at {event['timestamp']} for participant {participant_id}")
+            print(
+                f"formatted event: {event_type} at {event['timestamp']} for participant {participant_id}"
+            )
             events_list.append(
                 {
                     "match_id": timeline["metadata"]["matchId"],
                     "timestamp": event["timestamp"],
                     "event_type": event_type,
                     "participant_id": participant_id,
-                    "puuid": puuid
+                    "puuid": puuid,
                 }
             )
     return events_list
@@ -84,21 +120,27 @@ def extract_timeline_checkpoints(timeline: dict, match: dict, puuid: str) -> dic
             fifteen_min_frame = participant_frames[participant_id]
             opp_fifteen_min_frame = participant_frames[opponent_participant_id]
 
-    if ten_min_frame is None or fifteen_min_frame is None or opp_fifteen_min_frame is None:
+    if (
+        ten_min_frame is None
+        or fifteen_min_frame is None
+        or opp_fifteen_min_frame is None
+    ):
         return None
 
     cs_at_10 = ten_min_frame["minionsKilled"] + ten_min_frame["jungleMinionsKilled"]
     gold_at_10 = ten_min_frame["totalGold"]
     xp_at_10 = ten_min_frame["xp"]
+    level_at_10 = ten_min_frame.get("level")
     gold_at_15 = fifteen_min_frame["totalGold"]
     oppo_gold_at_15 = opp_fifteen_min_frame["totalGold"]
 
-    gold_diff_at_15 = gold_at_15 - oppo_gold_at_15 # positive means player is ahead
+    gold_diff_at_15 = gold_at_15 - oppo_gold_at_15
 
     checkpoints = {
         "cs_at_10": cs_at_10,
         "gold_at_10": gold_at_10,
         "xp_at_10": xp_at_10,
+        "level_at_10": level_at_10,
         "gold_diff_at_15": gold_diff_at_15,
     }
     return checkpoints
@@ -114,8 +156,8 @@ def new_matches(fetched_match_ids: list[str], puuid: str) -> list[str]:
 
 
 def format_match(match: dict, puuid: str) -> dict:
-    player = None  # player dict
-    team = None  # team dict
+    player = None
+    team = None
     participants = match["info"]["participants"]
     for p in participants:
         if p["puuid"] == puuid:
@@ -127,8 +169,7 @@ def format_match(match: dict, puuid: str) -> dict:
             break
 
     jungle_cs = (
-        player["totalAllyJungleMinionsKilled"]
-        + player["totalEnemyJungleMinionsKilled"]
+        player["totalAllyJungleMinionsKilled"] + player["totalEnemyJungleMinionsKilled"]
     )
 
     formatted_match = {
@@ -145,7 +186,7 @@ def format_match(match: dict, puuid: str) -> dict:
         "role": player["role"],
         "lane_minions_killed": player["totalMinionsKilled"],
         "jungle_minions_killed": jungle_cs,
-        "kill_participation": player['challenges']["killParticipation"],
+        "kill_participation": player["challenges"]["killParticipation"],
         "game_cs_per_minute": round(
             (player["totalMinionsKilled"] + jungle_cs)
             / (match["info"]["gameDuration"] / 60),
@@ -155,3 +196,119 @@ def format_match(match: dict, puuid: str) -> dict:
         "win": team["win"],
     }
     return formatted_match
+
+
+MINUTE_MS = 60_000
+
+
+def format_participants(match: dict) -> list[dict]:
+    match_id = match["metadata"]["matchId"]
+    return [
+        {
+            "match_id": match_id,
+            "participant_id": p["participantId"],
+            "puuid": p["puuid"],
+            "team_id": p["teamId"],
+            "champion_name": p["championName"],
+            "team_position": p["teamPosition"],
+        }
+        for p in match["info"]["participants"]
+    ]
+
+
+def format_participant_frames(timeline: dict) -> list[dict]:
+    match_id = timeline["metadata"]["matchId"]
+    rows = []
+    minutes_seen = set()
+    for frame in timeline["info"]["frames"]:
+        minute = round(frame["timestamp"] / MINUTE_MS)
+        if minute in minutes_seen:
+            continue
+        minutes_seen.add(minute)
+        for participant_id, participant_frame in frame["participantFrames"].items():
+            position = participant_frame["position"]
+            stats = participant_frame.get("championStats", {})
+            rows.append(
+                {
+                    "match_id": match_id,
+                    "minute": minute,
+                    "participant_id": int(participant_id),
+                    "x": position["x"],
+                    "y": position["y"],
+                    "current_gold": participant_frame.get("currentGold"),
+                    "level": participant_frame.get("level"),
+                    "health": stats.get("health"),
+                    "health_max": stats.get("healthMax"),
+                    "move_speed": stats.get("movementSpeed"),
+                    "jungle_cs": participant_frame.get("jungleMinionsKilled"),
+                }
+            )
+    return rows
+
+
+def timeline_events(timeline: dict, event_type: str) -> list[dict]:
+    return [
+        event
+        for frame in timeline["info"]["frames"]
+        for event in frame["events"]
+        if event["type"] == event_type
+    ]
+
+
+def format_ward_events(timeline: dict) -> list[dict]:
+    match_id = timeline["metadata"]["matchId"]
+    return [
+        {
+            "match_id": match_id,
+            "timestamp": event["timestamp"],
+            "participant_id": event["creatorId"],
+            "ward_type": event.get("wardType"),
+        }
+        for event in timeline_events(timeline, "WARD_PLACED")
+    ]
+
+
+def format_item_purchases(timeline: dict) -> list[dict]:
+    match_id = timeline["metadata"]["matchId"]
+    return [
+        {
+            "match_id": match_id,
+            "timestamp": event["timestamp"],
+            "participant_id": event["participantId"],
+            "item_id": event["itemId"],
+        }
+        for event in timeline_events(timeline, "ITEM_PURCHASED")
+    ]
+
+
+def format_towers_destroyed(timeline: dict) -> list[dict]:
+    match_id = timeline["metadata"]["matchId"]
+    return [
+        {
+            "match_id": match_id,
+            "timestamp": event["timestamp"],
+            "team_id": event["teamId"],
+            "lane": event["laneType"],
+            "tower_type": event["towerType"],
+            "x": event["position"]["x"],
+            "y": event["position"]["y"],
+        }
+        for event in timeline_events(timeline, "BUILDING_KILL")
+        if event.get("buildingType") == "TOWER_BUILDING"
+    ]
+
+
+def format_champion_kills(timeline: dict) -> list[dict]:
+    match_id = timeline["metadata"]["matchId"]
+    return [
+        {
+            "match_id": match_id,
+            "timestamp": event["timestamp"],
+            "killer_id": event["killerId"],
+            "victim_id": event["victimId"],
+            "assisting_ids": event.get("assistingParticipantIds", []),
+            "x": event["position"]["x"],
+            "y": event["position"]["y"],
+        }
+        for event in timeline_events(timeline, "CHAMPION_KILL")
+    ]

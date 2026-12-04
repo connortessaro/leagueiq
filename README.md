@@ -1,152 +1,134 @@
-# 🧬 League of Legends Match Autopsy
+# LeagueIQ
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/Riot%20Games%20API-powered-red?logo=riotgames&logoColor=white" alt="Riot Games API" />
-  <img src="https://img.shields.io/badge/Database-SQLite-lightblue?logo=sqlite&logoColor=white" alt="SQLite" />
-  <img src="https://img.shields.io/badge/Status-Active-brightgreen" alt="Status" />
-</p>
+LeagueIQ turns each League of Legends game you play into one drill for the next game.
 
-<p align="center">
-  A rule-based post-game analysis system that transforms raw Riot Games match timeline data into structured insights about player decision-making and in-game impact.
-</p>
+After a game it reads the match timeline, finds the habit that cost you most, and asks an LLM to write a short review. In your next game it watches your live stats against that drill and sends a macOS notification when you slip. After that game it grades the drill: accomplished, not accomplished, or unknown.
 
-<p align="center">
-  Rather than focusing solely on surface-level statistics, the system evaluates <strong>how and when players contributed</strong> throughout a match by analyzing objective participation, fight presence, and involvement during key moments — across both wins and losses.
-</p>
+Most post-game tools show KDA, damage, and CS. LeagueIQ looks at when and how you died, then follows one habit at a time.
 
----
+## How a game flows
 
-## 📋 Table of Contents
+1. The watcher polls the League Live Client API every 5 seconds. While you play, it saves a snapshot every 30 seconds and records the win or loss from the game's own end event.
+2. About 30 seconds after the game ends, the watcher stores the game. Games under 15 minutes are dropped.
+3. If `RIOT_API_KEY` is set, the watcher looks up the finished game in the Riot API for up to 15 minutes. It retries every 30 seconds. If Riot never returns the game, it reviews the live capture instead. If the Riot account lookup fails at startup, the watcher retries every minute between games.
+4. The watcher turns the timeline into numbers (levels and CS at 10 minutes, vision, deaths, where and how each death happened) and scores them against the rules in `rules/`.
+5. It grades the drill you were working on.
+6. It picks the next drill. The main problem is your most common death pattern over your last 10 Riot games: dying in lane, alone, outnumbered, in a teamfight, or in an even fight. If this game has no finding for that pattern, the LLM picks one finding from the game.
+7. The LLM writes the review. The review and the new drill go into the database.
+8. During the next game, the live monitor checks the open drill and sends a notification. It sends at most 4 per game, at least 180 seconds apart.
 
-- [Overview](#overview)
-- [Features](#features)
-- [Example Output](#example-output)
-- [Why I Built This](#why-i-built-this)
-- [System Architecture](#system-architecture)
-- [Project Structure](#project-structure)
-- [Tech Stack](#tech-stack)
-- [Current Status](#current-status)
-- [How to Run](#how-to-run)
-- [Notes](#notes)
+## Requirements
 
----
+- macOS. Notifications use `osascript`, and the background service uses `launchd`.
+- [uv](https://docs.astral.sh/uv/) and Python 3.10 or newer.
+- Node.js 20.9 or newer and npm, for the dashboard.
+- An LLM API key for an OpenAI-compatible endpoint. The default is the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway).
+- A Riot API key from [developer.riotgames.com](https://developer.riotgames.com/). Optional. Without it the watcher reviews from the live capture only, and history import does not work.
 
-## 🔍 Overview
+## Set up
 
-League of Legends Match Autopsy processes match and timeline data from the Riot Games API and converts event-level data into higher-level analytical features.
+1. Install the Python dependencies.
 
-Instead of relying on metrics such as KDA, damage, or CS alone, the system derives contextual signals from timeline events to evaluate player impact over time. These derived features are then evaluated using explicit rule logic to generate interpretable post-game reports.
+	```bash
+	uv sync
+	```
 
-> The goal is to move beyond raw statistics and toward understanding *decision-making quality* during critical moments of a match.
+2. Create the environment file and fill it in.
 
----
+	```bash
+	cp .env.example .env
+	```
 
-## ✨ Features
+3. Install the dashboard dependencies.
 
-| Feature | Description |
-|---|---|
-| 📥 **Match Ingestion** | Match and timeline ingestion via Riot Games API |
-| 🎞️ **Frame Processing** | Frame-by-frame event processing |
-| 🧮 **Feature Generation** | Derived feature generation from timeline events |
-| 🎯 **Objective Analysis** | Objective participation analysis (dragons, herald, baron, towers) |
-| ⚔️ **Fight Detection** | Fight presence and absence detection |
-| 🚨 **Issue Classification** | Severity-based issue classification |
-| 📊 **Impact Reports** | Structured post-game impact reports |
-| 🏆 **Win/Loss Support** | Supports analysis for both wins and losses |
+	```bash
+	cd ui && npm install
+	```
 
----
+4. Create `ui/.env.local` with `LLM_API_KEY`, `LLM_BASE_URL`, and `LEAGUEIQ_LIVE_MODEL`. The dashboard does not read the root `.env`.
 
-## 📸 Example Output
+## Environment variables
 
-<p align="center">
-  <img width="468" height="433" alt="Example match autopsy report output" src="https://github.com/user-attachments/assets/b3f01ede-8408-4495-b757-3f8d58cabdff" />
-</p>
+| Variable | Needed by | Default | Meaning |
+| --- | --- | --- | --- |
+| `RIOT_ID` | watcher | none | Your Riot ID, written `Name#Tagline`. |
+| `RIOT_API_KEY` | watcher, history import | none | Riot API key. Riot rejects an expired key, and the watcher prints a message when that happens. |
+| `LLM_API_KEY` | watcher, dashboard | none | Key for the LLM endpoint. Reviews fail without it. |
+| `LLM_BASE_URL` | watcher, dashboard | `https://ai-gateway.vercel.sh/v1` | OpenAI-compatible endpoint. |
+| `LEAGUEIQ_MODEL` | watcher | `anthropic/claude-haiku-4.5` | Model that writes the post-game review. |
+| `LEAGUEIQ_LIVE_MODEL` | dashboard | `glm-5.3-flash` | Model behind the Coach chat and the Patterns page. |
+| `LEAGUEIQ_DB_PATH` | dashboard | `../match_autopsy.db` | Overrides the database file the dashboard reads. |
 
----
+## Run
 
-## 💡 Why I Built This
-
-Most League analysis tools primarily surface raw post-game metrics — such as KDA, damage dealt, CS, and XP — without interpreting *when* those numbers were accumulated or how players participated during critical moments.
-
-This project was built to explore how raw event streams can be transformed into interpretable signals that reflect player involvement, presence, and decision-making throughout a match.
-
-By analyzing timeline data directly, the system aims to provide insight into *how* a game was played rather than simply summarizing the final scoreboard.
-
----
-
-## 🏗️ System Architecture
-
-High-level pipeline:
-
-```
-User Input
-  ↓
-Riot Games API
-  ↓
-Local Database (SQLite)
-  ↓
-Derived Feature Generation
-  ↓
-Rule-Based Evaluation Engine
-  ↓
-Post-Game Match Report
-```
-
-Each stage is intentionally separated to support clarity, extensibility, and future expansion of analytical logic.
-
----
-
-## 📁 Project Structure
-
-```
-lol_match_autopsy/
-│
-├── main.py          # CLI entry point
-├── ingest/          # Riot API ingestion pipeline
-├── storage/         # SQLite persistence layer
-├── features/        # Derived feature generation
-├── rules/           # Rule-based evaluation logic
-└── report/          # Report formatting and output
-```
-
----
-
-## 🛠️ Tech Stack
-
-<p>
-  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/SQLite-07405E?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
-  <img src="https://img.shields.io/badge/Requests-2CA5E0?style=for-the-badge&logo=python&logoColor=white" alt="Requests" />
-  <img src="https://img.shields.io/badge/Riot%20Games%20API-D32936?style=for-the-badge&logo=riotgames&logoColor=white" alt="Riot Games API" />
-</p>
-
----
-
-## 📈 Current Status
-
-Core ingestion, feature generation, and rule evaluation pipelines are complete.
-
-**Planned improvements include:**
-
-- [ ] Champion-specific analysis logic (early-game vs scaling champions)
-- [ ] Role-aware performance expectations (jungler vs laner vs support)
-- [ ] Deeper comparisons between the player and their opposing laner
-- [ ] Database schema refactor to support multiple players per match
-- [ ] Visualization of objective timelines and match comparisons
-
----
-
-## 🚀 How to Run
+Start the watcher before you queue for a game.
 
 ```bash
-python main.py
+uv run leagueiq watch
 ```
 
-> **Note:** Requires a valid Riot Games API key.
+Start the dashboard in a second terminal. It serves on http://localhost:3000.
 
----
+```bash
+uv run leagueiq ui
+```
 
-## 📝 Notes
+Only one watcher runs at a time. A second one prints "Another watcher is already running."
 
-> This project is intended for educational and analytical purposes. It is not affiliated with or endorsed by Riot Games.
+### Import past games
+
+This stores your recent ranked solo games, then rebuilds features and rules for every stored game.
+
+```bash
+uv run python scripts/import_history.py 'Name#Tagline' 50
+```
+
+### Run the watcher in the background
+
+`scripts/com.leagueiq.watcher.plist` runs `leagueiq watch` at login and restarts it if it stops. It points at `/Users/tessaro/...` paths. Edit them before you use it on another account.
+
+The other file, `scripts/com.leagueiq.autostart.plist`, opens a Terminal window with the watcher when the League client starts. It starts a watcher only when none is running, so you need only one of the two. [AGENTS.md](AGENTS.md) has the install commands.
+
+## Dashboard pages
+
+| Page | Shows |
+| --- | --- |
+| Overview | The drill for your next game, your last game, and its coach review. |
+| Matches | Every stored game. A match page lists what cost the game and what went fine, shows the coach review, and links to a map of each death with a diagnosis. |
+| Drills | Each drill, when you set it, and its grade in each later game. |
+| Patterns | Your main problem, rules that repeat across recent games, and an LLM coaching summary. |
+| Coach | A chat that reads your matches, deaths, drills, and any stored table. |
+
+## Project layout
+
+```
+main.py          command line entry: watch, ui
+live/            Live Client polling, game capture, game end detection, the watch loop
+ingest/          Riot API client, match import, live game merging
+features/        numbers derived from a match timeline
+analysis/        death pattern diagnosis from kill events and player positions
+rules/           rule scoring and the table that links rules to drills
+coach/           drill grading, main problem, LLM review
+storage/         SQLite schema and queries (match_autopsy.db)
+report/          text report for one match
+scripts/         one-off tools and the launchd files
+tests/           pytest suite
+ui/              Next.js dashboard
+```
+
+## Data
+
+Everything lives in `match_autopsy.db` in the repo root. The file is ignored by git. The dashboard opens it read-only. Only the watcher and the scripts write to it.
+
+## Tests
+
+```bash
+uv run pytest
+cd ui && npm test
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+LeagueIQ is not affiliated with or endorsed by Riot Games.
