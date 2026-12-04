@@ -58,6 +58,12 @@ describe("buildQuery", () => {
     expect(buildQuery({ table: "sqlite_master" }, COLUMNS, TABLES)).toHaveProperty("error");
   });
 
+  it("refuses a known table that has no columns in this database", () => {
+    const query = buildQuery({ table: "champion_kills" }, [], TABLES);
+    expect(query).not.toHaveProperty("sql");
+    expect(query).toHaveProperty("error");
+  });
+
   it("refuses a column the table does not have, wherever it appears", () => {
     const bad = "deaths; DROP TABLE matches";
     expect(buildQuery({ table: "matches", columns: [bad] }, COLUMNS, TABLES)).toHaveProperty("error");
