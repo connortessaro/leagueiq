@@ -12,6 +12,7 @@ REQUEST_TIMEOUT_SECONDS = 10
 RIOT_BASE_URL = "https://americas.api.riotgames.com"
 RATE_LIMIT_RETRIES = 5
 DEFAULT_RETRY_SECONDS = 10
+MAX_RETRY_WAIT_SECONDS = 120
 
 
 class RiotError(Exception):
@@ -46,7 +47,12 @@ def riot_get(path: str):
         )
         if response.status_code != 429:
             return riot_body(response, path)
-        time.sleep(retry_seconds(response))
+        wait_seconds = retry_seconds(response)
+        if wait_seconds > MAX_RETRY_WAIT_SECONDS:
+            raise RiotRateLimited(
+                f"Riot API asked to wait {wait_seconds} seconds for {path}"
+            )
+        time.sleep(wait_seconds)
     raise RiotRateLimited(f"Riot API kept rate limiting {path}")
 
 
