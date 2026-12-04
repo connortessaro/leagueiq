@@ -30,6 +30,7 @@ COACH_MAX_CALLS = 4
 LOCK_PATH = os.path.join(os.path.expanduser("~"), ".leagueiq-watcher.lock")
 RIOT_LOOKUP_GIVE_UP_SECONDS = 15 * 60
 RIOT_LOOKUP_RETRY_SECONDS = 30
+RIOT_ACCOUNT_RETRY_SECONDS = 60
 RIOT_KEY_REJECTED_MESSAGE = (
     "Riot API key rejected. Get a new key at https://developer.riotgames.com/"
 )
@@ -53,6 +54,7 @@ class WatchLoop:
         self.notify = notify
         self.now = now
         self.riot_puuid: str | None = None
+        self.retry_riot_account_at: float | None = None
         self.pending_lookups: list[PendingRiotLookup] = []
         self.watcher = GameWatcher()
         self.event_tracker = EventTracker()
@@ -87,10 +89,12 @@ class WatchLoop:
             self.capture_poll(game_data, puuid)
             self.run_goal_monitor()
         finished = self.watcher.on_poll(game_data)
+        if self.watcher.state == "in_game":
+            return
+        self.retry_riot_account_when_due()
         if finished is not None:
             self.finish_game(finished.match_id, puuid)
-        if self.watcher.state != "in_game":
-            self.try_riot_lookups()
+        self.try_riot_lookups()
 
     def connect_riot_account(self) -> None:
         self.riot_puuid = None
@@ -99,10 +103,24 @@ class WatchLoop:
         game_name, tag_line = self.riot_id.split("#")
         try:
             self.riot_puuid = ingest_account(game_name, tag_line)
+            self.retry_riot_account_at = None
         except RiotKeyRejected:
+            self.retry_riot_account_at = None
             self.notify(RIOT_KEY_REJECTED_MESSAGE)
         except Exception as error:
-            self.notify(f"Riot API unavailable, reviewing live capture only: {error}")
+            if self.retry_riot_account_at is None:
+                self.notify(
+                    "Riot API unavailable, reviewing live capture only. "
+                    f"Trying again every minute: {error}"
+                )
+            self.retry_riot_account_at = self.now() + RIOT_ACCOUNT_RETRY_SECONDS
+
+    def retry_riot_account_when_due(self) -> None:
+        if self.retry_riot_account_at is None:
+            return
+        if self.now() < self.retry_riot_account_at:
+            return
+        self.connect_riot_account()
 
     def finish_game(self, match_id: str | None, puuid: str) -> None:
         try:
