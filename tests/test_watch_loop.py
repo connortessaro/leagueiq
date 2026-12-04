@@ -75,7 +75,6 @@ def test_watch_loop_runs_a_full_game_headless(clean_db, monkeypatch):
     def fake_process(match_row, notify=None, coach_lines=None):
         saved["match_id"] = match_row["match_id"]
         saved["review"] = "good game"
-        saved["session_key"] = loop.capture.session_key
         return {"review": "good game"}
 
     monkeypatch.setattr(watch_loop_module, "process_finished_match", fake_process)
@@ -84,13 +83,14 @@ def test_watch_loop_runs_a_full_game_headless(clean_db, monkeypatch):
     assert loop.watcher.state == "in_game"
     loop.poll(puuid)
     assert len(loop.capture.marks) == 1
+    session_key = loop.capture.session_key
     for _ in range(7):
         loop.poll(puuid)
     assert loop.watcher.state == "idle"
     assert saved["review"] == "good game"
 
-    assert saved["session_key"] is not None
-    rows = db.get_capture_marks(saved["session_key"])
+    assert session_key is not None
+    rows = db.get_capture_marks(session_key)
     assert len(rows) == 1
     assert rows[0]["cs"] == 60
 
