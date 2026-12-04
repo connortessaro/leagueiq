@@ -29,6 +29,11 @@ export function buildQuery(
       error: `Unknown table ${query.table}. Stored tables: ${tables.join(", ")}.`,
     };
   }
+  if (knownColumns.length === 0) {
+    return {
+      error: `The ${query.table} table is not stored in this database yet.`,
+    };
+  }
   const named = [
     ...(query.columns ?? []),
     ...(query.where ?? []).map((filter) => filter.column),
