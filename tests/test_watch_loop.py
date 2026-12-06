@@ -628,3 +628,151 @@ def test_a_game_that_fails_to_store_is_stored_and_reviewed_once_later(
     assert stored_live_champions() == ["Jhin"]
     assert len(reviewed_match_ids()) == 1
     assert len(recorder.match_summaries) == 1
+
+
+def live_game_payload(game_time=300.0):
+    return {
+        "activePlayer": {"riotId": "Me#1103", "level": 7, "currentGold": 450.5},
+        "allPlayers": [
+            make_player("Me#1103", "Jhin"),
+            make_player("Foe#1", "Ezreal", team="CHAOS"),
+        ],
+        "events": {
+            "Events": [
+                {"EventID": 0, "EventName": "GameStart", "EventTime": 0.03},
+                {"EventID": 1, "EventName": "MinionsSpawning", "EventTime": 65.0},
+            ]
+        },
+        "gameData": {
+            "gameMode": "CLASSIC",
+            "gameTime": game_time,
+            "mapName": "Map11",
+            "mapNumber": 11,
+            "mapTerrain": "Default",
+        },
+    }
+
+
+def install_live_game(monkeypatch, game, playerlist):
+    monkeypatch.setattr(watch_loop_module.live_client, "get_live_game", lambda: game)
+    monkeypatch.setattr(
+        watch_loop_module.live_client, "get_playerlist", lambda: playerlist
+    )
+    monkeypatch.setattr(
+        watch_loop_module.live_client, "get_active_player_name", lambda: "Me#1103"
+    )
+    monkeypatch.setattr(watch_loop_module.live_client, "get_event_data", lambda: None)
+
+
+def poll_in_game(loop, times):
+    puuid = loop.local_account("Me#1103")
+    for _ in range(times):
+        loop.poll(puuid)
+
+
+def test_every_in_game_poll_keeps_the_raw_snapshot_and_events(clean_db, monkeypatch):
+    db = watch_loop_module.db
+    loop = WatchLoop(clean_db, "Me#1103", notify=lambda m: None)
+    game = live_game_payload(game_time=300.25)
+    install_live_game(monkeypatch, game, [make_player("Me#1103", "Jhin")])
+
+    poll_in_game(loop, 2)
+
+    session_key = loop.capture.session_key
+    assert session_key is not None
+    snapshots = db.get_raw_live_snapshots(session_key)
+    assert [row["game_time_ms"] for row in snapshots] == [300250]
+    game_without_events = {key: value for key, value in game.items() if key != "events"}
+    assert snapshots[0]["payload"] == game_without_events
+    assert db.get_raw_live_events(session_key) == game["events"]["Events"]
+    assert db.get_capture_marks(session_key) != []
+
+
+def test_the_same_poll_twice_keeps_one_snapshot_and_one_copy_of_each_event(
+    clean_db, monkeypatch
+):
+    db = watch_loop_module.db
+    loop = WatchLoop(clean_db, "Me#1103", notify=lambda m: None)
+    install_live_game(monkeypatch, live_game_payload(), [make_player("Me#1103", "Jhin")])
+
+    poll_in_game(loop, 3)
+
+    session_key = loop.capture.session_key
+    assert session_key is not None
+    assert len(db.get_raw_live_snapshots(session_key)) == 1
+    assert [event["EventID"] for event in db.get_raw_live_events(session_key)] == [0, 1]
+
+
+@pytest.mark.parametrize(
+    "playerlist", [[], [make_player("Someone#9", "Ahri")]], ids=["empty", "not-me"]
+)
+def test_raw_data_is_kept_when_the_player_is_not_found(clean_db, monkeypatch, playerlist):
+    db = watch_loop_module.db
+    loop = WatchLoop(clean_db, "Me#1103", notify=lambda m: None)
+    install_live_game(monkeypatch, live_game_payload(), playerlist)
+
+    poll_in_game(loop, 2)
+
+    session_key = loop.capture.session_key
+    assert session_key is not None
+    assert len(db.get_raw_live_snapshots(session_key)) == 1
+    assert len(db.get_raw_live_events(session_key)) == 2
+
+
+def test_a_poll_without_events_still_keeps_the_snapshot(clean_db, monkeypatch):
+    db = watch_loop_module.db
+    messages: list[str] = []
+    loop = WatchLoop(clean_db, "Me#1103", notify=messages.append)
+    game = {"gameData": {"gameMode": "CLASSIC", "gameTime": 12.0}}
+    install_live_game(monkeypatch, game, [make_player("Me#1103", "Jhin")])
+
+    poll_in_game(loop, 2)
+
+    session_key = loop.capture.session_key
+    assert session_key is not None
+    assert [row["payload"] for row in db.get_raw_live_snapshots(session_key)] == [game]
+    assert db.get_raw_live_events(session_key) == []
+    assert messages == []
+
+
+def test_a_poll_without_game_data_during_a_game_is_kept_at_time_zero(
+    clean_db, monkeypatch
+):
+    db = watch_loop_module.db
+    messages: list[str] = []
+    loop = WatchLoop(clean_db, "Me#1103", notify=messages.append)
+    install_live_game(monkeypatch, live_game_payload(), [make_player("Me#1103", "Jhin")])
+    poll_in_game(loop, 2)
+    partial = {"activePlayer": {"riotId": "Me#1103"}}
+    install_live_game(monkeypatch, partial, [make_player("Me#1103", "Jhin")])
+
+    poll_in_game(loop, 1)
+
+    session_key = loop.capture.session_key
+    assert session_key is not None
+    snapshots = db.get_raw_live_snapshots(session_key)
+    assert [row["game_time_ms"] for row in snapshots] == [0, 300000]
+    assert snapshots[0]["payload"] == partial
+    assert messages == []
+
+
+def test_a_failed_raw_write_is_reported_and_capture_marks_are_still_saved(
+    clean_db, monkeypatch
+):
+    db = watch_loop_module.db
+    messages: list[str] = []
+    loop = WatchLoop(clean_db, "Me#1103", notify=messages.append)
+    install_live_game(monkeypatch, live_game_payload(), [make_player("Me#1103", "Jhin")])
+
+    def disk_full(*args):
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(db, "insert_raw_live_snapshot", disk_full)
+
+    poll_in_game(loop, 2)
+
+    session_key = loop.capture.session_key
+    assert session_key is not None
+    assert any("database or disk is full" in message for message in messages)
+    assert len(db.get_capture_marks(session_key)) == 1
+    assert db.get_raw_live_events(session_key) == []
