@@ -50,20 +50,12 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
     if game_duration_sec < MIN_GAME_SECONDS:
         return False
 
-    formatted_match = format_match(match, puuid)
-
     timeline = fetch_match_timeline(match_id)
 
-    checkpoints = extract_timeline_checkpoints(timeline, match, puuid)
-    if checkpoints is not None:
-        formatted_match.update(checkpoints)
-
-    participant_id = get_participant_id(match, puuid)
-    team_id = get_team_id(match, puuid)
-    if participant_id is None or team_id is None:
+    match_rows = format_match_rows(match, timeline, puuid)
+    if match_rows is None:
         return False
-
-    events = format_match_events(timeline, int(participant_id), team_id, puuid)
+    formatted_match, events = match_rows
 
     with db.transaction():
         db.insert_match(formatted_match)
@@ -75,15 +67,32 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
     return True
 
 
+def format_match_rows(
+    match: dict, timeline: dict, puuid: str
+) -> tuple[dict, list[dict]] | None:
+    formatted_match = format_match(match, puuid)
+
+    checkpoints = extract_timeline_checkpoints(timeline, match, puuid)
+    if checkpoints is not None:
+        formatted_match.update(checkpoints)
+
+    participant_id = get_participant_id(match, puuid)
+    team_id = get_team_id(match, puuid)
+    if participant_id is None or team_id is None:
+        return None
+
+    events = format_match_events(timeline, int(participant_id), team_id, puuid)
+    return formatted_match, events
+
+
 def store_raw_riot_payloads(match_id: str, match: dict, timeline: dict) -> None:
     with db.transaction():
         db.insert_raw_riot_payload(match_id, "match", match)
         db.insert_raw_riot_payload(match_id, "timeline", timeline)
 
 
-def store_timeline(match: dict, timeline: dict) -> dict:
-    match_id = match["metadata"]["matchId"]
-    timeline_rows = {
+def format_timeline_rows(match: dict, timeline: dict) -> dict[str, list[dict]]:
+    return {
         "participants": format_participants(match),
         "frames": format_participant_frames(timeline),
         "kills": format_champion_kills(timeline),
@@ -91,6 +100,11 @@ def store_timeline(match: dict, timeline: dict) -> dict:
         "purchases": format_item_purchases(timeline),
         "towers_destroyed": format_towers_destroyed(timeline),
     }
+
+
+def store_timeline(match: dict, timeline: dict) -> dict:
+    match_id = match["metadata"]["matchId"]
+    timeline_rows = format_timeline_rows(match, timeline)
     with db.transaction():
         store_raw_riot_payloads(match_id, match, timeline)
         db.replace_timeline(match_id, timeline_rows)
