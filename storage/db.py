@@ -369,6 +369,15 @@ def account_exists(puuid: str) -> bool:
     return _cur().fetchone() is not None
 
 
+@locked
+def get_riot_id(puuid: str) -> str | None:
+    _cur().execute("SELECT riot_id, tag_line FROM accounts WHERE puuid = ?", (puuid,))
+    row = _cur().fetchone()
+    if row is None or None in row:
+        return None
+    return f"{row[0]}#{row[1]}"
+
+
 @in_transaction
 def insert_account(puuid: str, gameName: str, tagLine: str):
     _cur().execute(
@@ -411,6 +420,25 @@ def insert_match(match: dict):
         f"INSERT INTO matches ({columns}) VALUES ({placeholders})",
         tuple(match.get(column) for column in MATCH_COLUMNS),
     )
+
+
+@in_transaction
+def update_match(match: dict):
+    columns = [column for column in MATCH_COLUMNS if column not in ("match_id", "puuid")]
+    assignments = ", ".join(f"{column} = ?" for column in columns)
+    _cur().execute(
+        f"UPDATE matches SET {assignments} WHERE match_id = ? AND puuid = ?",
+        (*(match.get(column) for column in columns), match["match_id"], match["puuid"]),
+    )
+
+
+@in_transaction
+def replace_events(match_id: str, puuid: str, events: list[dict]):
+    _cur().execute(
+        "DELETE FROM events WHERE match_id = ? AND puuid = ?", (match_id, puuid)
+    )
+    for event in events:
+        insert_event(event)
 
 
 @in_transaction
@@ -745,10 +773,23 @@ def insert_capture_mark(puuid: str, session_key: str | int, mark: dict):
         int(time.time() * 1000),
     )
     placeholders = ", ".join("?" for _ in columns)
+    updates = ", ".join(
+        f"{column} = excluded.{column}" for column in ("puuid", *CAPTURE_MARK_FIELDS)
+    )
     _cur().execute(
-        f"INSERT OR REPLACE INTO capture_marks ({', '.join(columns)}) VALUES ({placeholders})",
+        f"INSERT INTO capture_marks ({', '.join(columns)}) VALUES ({placeholders}) "
+        f"ON CONFLICT (session_key, bucket) DO UPDATE SET {updates}",
         values,
     )
+
+
+@locked
+def get_capture_mark_puuids(session_key: str | int) -> list[str]:
+    _cur().execute(
+        "SELECT DISTINCT puuid FROM capture_marks WHERE session_key = ? ORDER BY puuid",
+        (str(session_key),),
+    )
+    return [row[0] for row in _cur().fetchall()]
 
 
 @locked
@@ -976,6 +1017,12 @@ def get_raw_riot_payload(match_id: str, kind: str):
 
 
 @locked
+def get_raw_riot_match_ids() -> list[str]:
+    _cur().execute("SELECT DISTINCT match_id FROM raw_riot_payloads ORDER BY match_id")
+    return [row[0] for row in _cur().fetchall()]
+
+
+@locked
 def get_riot_match_ids_without_raw_payloads() -> list[str]:
     _cur().execute(
         """
@@ -1007,6 +1054,14 @@ def insert_raw_live_event(session_key: int, event_id: int, event: dict) -> None:
         "VALUES (?, ?, ?)",
         (session_key, event_id, json.dumps(event)),
     )
+
+
+@locked
+def get_raw_live_session_keys() -> list[int]:
+    _cur().execute(
+        "SELECT DISTINCT session_key FROM raw_live_snapshots ORDER BY session_key"
+    )
+    return [row[0] for row in _cur().fetchall()]
 
 
 @locked
