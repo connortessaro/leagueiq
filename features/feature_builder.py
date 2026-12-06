@@ -1,5 +1,6 @@
 import storage.db as db
 from analysis.death_patterns import (
+    LANING_ENDS_MS,
     PATTERN_FEATURES,
     TEAMMATE_NEAR_SHARE,
     death_pattern_counts,
@@ -152,6 +153,9 @@ def timeline_features(match_id: str, puuid: str) -> list[dict]:
         PATTERN_FEATURES[pattern]: count
         for pattern, count in death_pattern_counts(game).items()
     }
+    values["deaths_before_14_min"] = sum(
+        death.timestamp < LANING_ENDS_MS for death in game.my_deaths
+    )
     share = teammate_near_share(game)
     if share is not None:
         values[TEAMMATE_NEAR_SHARE] = share
