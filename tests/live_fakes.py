@@ -1,3 +1,6 @@
+import live.watch_loop as watch_loop_module
+from live.watcher import DEAD_POLL_LIMIT
+
 ME = "Me#1103"
 GAME_SECONDS = 1800
 STEP_SECONDS = 5
@@ -180,3 +183,36 @@ def spell(display_name: str, raw_name: str) -> dict:
         "rawDescription": f"GeneratedTip_SummonerSpell_{raw_name}_Description",
         "rawDisplayName": f"GeneratedTip_SummonerSpell_{raw_name}_DisplayName",
     }
+
+
+def play_live_game(loop, monkeypatch, payloads: list[dict]) -> int:
+    feed = iter(payloads)
+    current: dict = {"game": None}
+
+    def next_poll():
+        current["game"] = next(feed, None)
+        return current["game"]
+
+    def players_in_current_game():
+        return (current["game"] or {}).get("allPlayers") or []
+
+    def active_player_name_in_current_game():
+        return ((current["game"] or {}).get("activePlayer") or {}).get("riotId")
+
+    def events_in_current_game():
+        return (current["game"] or {}).get("events")
+
+    client = watch_loop_module.live_client
+    monkeypatch.setattr(client, "get_live_game", next_poll)
+    monkeypatch.setattr(client, "get_playerlist", players_in_current_game)
+    monkeypatch.setattr(
+        client, "get_active_player_name", active_player_name_in_current_game
+    )
+    monkeypatch.setattr(client, "get_event_data", events_in_current_game)
+    puuid = loop.local_account(ME)
+    for _ in payloads:
+        loop.poll(puuid)
+    session_key = loop.capture.session_key
+    for _ in range(DEAD_POLL_LIMIT):
+        loop.poll(puuid)
+    return session_key
