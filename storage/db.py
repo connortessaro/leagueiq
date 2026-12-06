@@ -328,6 +328,20 @@ def init_db():
 
     _cur().execute(
         """
+    CREATE TABLE IF NOT EXISTS item_catalog (
+        item_id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        total_gold INTEGER NOT NULL,
+        tags TEXT NOT NULL,
+        builds_into_count INTEGER NOT NULL,
+        depth INTEGER,
+        version TEXT NOT NULL
+    )
+    """
+    )
+
+    _cur().execute(
+        """
     CREATE TABLE IF NOT EXISTS raw_riot_payloads (
         match_id TEXT NOT NULL,
         kind TEXT NOT NULL,
@@ -995,6 +1009,24 @@ def get_timeline(match_id: str) -> dict:
     for kill in timeline["kills"]:
         kill["assisting_ids"] = json.loads(kill["assisting_ids"])
     return timeline
+
+
+@in_transaction
+def replace_item_catalog(rows: list[dict]) -> None:
+    _cur().execute("DELETE FROM item_catalog")
+    insert_rows("item_catalog", rows)
+
+
+@locked
+def get_item_catalog() -> dict[int, dict]:
+    _cur().execute("SELECT * FROM item_catalog ORDER BY item_id")
+    columns = [column[0] for column in _cur().description]
+    catalog = {}
+    for row in _cur().fetchall():
+        item = dict(zip(columns, row))
+        item["tags"] = json.loads(item["tags"])
+        catalog[item["item_id"]] = item
+    return catalog
 
 
 @in_transaction
