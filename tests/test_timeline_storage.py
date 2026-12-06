@@ -114,6 +114,84 @@ def test_item_purchases_keep_who_bought_what_and_when():
     ]
 
 
+def bought(timestamp, participant_id, item_id):
+    return {
+        "type": "ITEM_PURCHASED",
+        "timestamp": timestamp,
+        "participantId": participant_id,
+        "itemId": item_id,
+    }
+
+
+def undid(timestamp, participant_id, before_id, after_id, gold_gain):
+    return {
+        "type": "ITEM_UNDO",
+        "timestamp": timestamp,
+        "participantId": participant_id,
+        "beforeId": before_id,
+        "afterId": after_id,
+        "goldGain": gold_gain,
+    }
+
+
+def timeline_with_events(*frames_of_events):
+    return {
+        "metadata": {"matchId": "NA1_1"},
+        "info": {
+            "frames": [
+                {"timestamp": index * 60_000, "participantFrames": {}, "events": events}
+                for index, events in enumerate(frames_of_events)
+            ]
+        },
+    }
+
+
+def purchases_by_player(timeline):
+    return [
+        (row["participant_id"], row["item_id"], row["timestamp"])
+        for row in format_item_purchases(timeline)
+    ]
+
+
+def test_an_undone_purchase_is_not_a_purchase():
+    timeline = timeline_with_events(
+        [bought(10_000, 1, 1055), bought(20_000, 1, 1001)],
+        [undid(61_000, 1, 1001, 0, 300), bought(62_000, 1, 2003)],
+    )
+
+    assert purchases_by_player(timeline) == [(1, 1055, 10_000), (1, 2003, 62_000)]
+
+
+def test_an_undo_removes_only_that_players_latest_purchase_of_the_item():
+    timeline = timeline_with_events(
+        [
+            bought(1_000, 1, 3340),
+            bought(5_000, 1, 2003),
+            bought(6_000, 1, 2003),
+            bought(7_000, 2, 2003),
+            undid(8_000, 1, 2003, 0, 50),
+        ]
+    )
+
+    assert purchases_by_player(timeline) == [
+        (1, 3340, 1_000),
+        (1, 2003, 5_000),
+        (2, 2003, 7_000),
+    ]
+
+
+def test_undoing_a_sale_keeps_every_purchase():
+    timeline = timeline_with_events(
+        [
+            bought(1_000, 1, 1036),
+            {"type": "ITEM_SOLD", "timestamp": 2_000, "participantId": 1, "itemId": 1036},
+            undid(3_000, 1, 0, 1036, -245),
+        ]
+    )
+
+    assert purchases_by_player(timeline) == [(1, 1036, 1_000)]
+
+
 def test_towers_destroyed_skip_other_buildings():
     assert format_towers_destroyed(make_riot_timeline("NA1_1")) == [
         {
