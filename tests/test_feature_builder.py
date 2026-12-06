@@ -182,6 +182,30 @@ def test_deaths_in_a_stored_timeline_become_pattern_counts(tmp_path):
     assert values["teammate_near_share"] == pytest.approx(3 / 7)
 
 
+def test_deaths_before_14_minutes_are_counted(tmp_path):
+    seed_match(tmp_path)
+    store_timeline(
+        "NA1_1",
+        "p1",
+        [death_alone(5), death_outnumbered(13), death_alone(14), death_alone(16)],
+    )
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert values["deaths_before_14_min"] == 2
+
+
+def test_a_game_with_no_early_deaths_counts_zero_deaths_before_14_minutes(tmp_path):
+    seed_match(tmp_path)
+    store_timeline("NA1_1", "p1", [death_alone(16)])
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert values["deaths_before_14_min"] == 0
+
+
 def test_pattern_deaths_are_flagged_end_to_end(tmp_path):
     seed_match(tmp_path)
     store_timeline(
