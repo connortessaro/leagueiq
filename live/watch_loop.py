@@ -94,8 +94,8 @@ class WatchLoop:
 
     def poll(self, puuid: str) -> None:
         game_data = live_client.get_live_game()
-        in_game = game_data is not None and self.watcher.state == "in_game"
-        if in_game:
+        if game_data is not None and self.watcher.state == "in_game":
+            self.store_raw_live_poll(game_data)
             self.track_events()
             self.capture_poll(game_data, puuid)
             self.run_goal_monitor()
@@ -271,6 +271,13 @@ class WatchLoop:
             db.insert_account(puuid, game_name, tag_line)
         return puuid
 
+    def store_raw_live_poll(self, game_data: dict) -> None:
+        session_key = self.capture.start_session()
+        try:
+            store_raw_live_data(session_key, game_data)
+        except Exception as error:
+            self.notify(f"Could not save the raw live game data: {error}")
+
     def capture_poll(self, game_data: dict | None, puuid: str) -> None:
         if game_data is None:
             return
@@ -329,6 +336,16 @@ class WatchLoop:
             f'display notification "{message}" with title "LeagueIQ Coach"'
         )
         subprocess.run(["osascript", "-e", script], capture_output=True)
+
+
+def store_raw_live_data(session_key: int, game_data: dict) -> None:
+    game_time = (game_data.get("gameData") or {}).get("gameTime", 0)
+    snapshot = {key: value for key, value in game_data.items() if key != "events"}
+    events = (game_data.get("events") or {}).get("Events") or []
+    with db.transaction():
+        db.insert_raw_live_snapshot(session_key, int(game_time * 1000), snapshot)
+        for event in events:
+            db.insert_raw_live_event(session_key, event["EventID"], event)
 
 
 def store_live_row(capture_row: dict) -> dict:
