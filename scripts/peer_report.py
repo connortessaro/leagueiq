@@ -32,7 +32,9 @@ def open_read_only(path: str) -> sqlite3.Connection:
 
 
 def show_number(value: float) -> str:
-    return f"{value:.2f}" if abs(value) < 10 else f"{value:.0f}"
+    if float(value).is_integer() or abs(value) >= 10:
+        return f"{value:.0f}"
+    return f"{value:.2f}"
 
 
 def show_spread(spread: Spread | None) -> str:
