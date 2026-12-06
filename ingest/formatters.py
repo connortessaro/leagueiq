@@ -267,15 +267,33 @@ def format_ward_events(timeline: dict) -> list[dict]:
 
 def format_item_purchases(timeline: dict) -> list[dict]:
     match_id = timeline["metadata"]["matchId"]
-    return [
-        {
-            "match_id": match_id,
-            "timestamp": event["timestamp"],
-            "participant_id": event["participantId"],
-            "item_id": event["itemId"],
-        }
-        for event in timeline_events(timeline, "ITEM_PURCHASED")
-    ]
+    purchases = []
+    for frame in timeline["info"]["frames"]:
+        for event in frame["events"]:
+            if event["type"] == "ITEM_PURCHASED":
+                purchases.append(
+                    {
+                        "match_id": match_id,
+                        "timestamp": event["timestamp"],
+                        "participant_id": event["participantId"],
+                        "item_id": event["itemId"],
+                    }
+                )
+            elif event["type"] == "ITEM_UNDO" and event["beforeId"] != 0:
+                remove_latest_purchase(
+                    purchases, event["participantId"], event["beforeId"]
+                )
+    return purchases
+
+
+def remove_latest_purchase(
+    purchases: list[dict], participant_id: int, item_id: int
+) -> None:
+    for index in reversed(range(len(purchases))):
+        purchase = purchases[index]
+        if purchase["participant_id"] == participant_id and purchase["item_id"] == item_id:
+            del purchases[index]
+            return
 
 
 def format_towers_destroyed(timeline: dict) -> list[dict]:
