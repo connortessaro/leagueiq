@@ -4,7 +4,14 @@ import storage.db as db
 from analysis.death_patterns import PATTERN_FEATURES
 from features.feature_builder import build_features
 from rules.rules_engine import evaluate_rules
-from tests.timeline_fakes import death_alone, death_outnumbered, store_timeline
+from tests.timeline_fakes import (
+    ALLY,
+    ME,
+    death_alone,
+    death_outnumbered,
+    purchase,
+    store_timeline,
+)
 
 
 def match_row(match_id="NA1_1", puuid="p1", **overrides):
@@ -204,6 +211,101 @@ def test_a_game_with_no_early_deaths_counts_zero_deaths_before_14_minutes(tmp_pa
     db.close_connection()
 
     assert values["deaths_before_14_min"] == 0
+
+
+def catalog_item(item_id, name, total_gold, tags, builds_into_count, depth):
+    return {
+        "item_id": item_id,
+        "name": name,
+        "total_gold": total_gold,
+        "tags": tags,
+        "builds_into_count": builds_into_count,
+        "depth": depth,
+        "version": "16.23.1",
+    }
+
+
+ITEM_CATALOG_16_23 = [
+    catalog_item(3340, "Stealth Ward", 0, '["Trinket", "Vision"]', 0, None),
+    catalog_item(2003, "Health Potion", 50, '["Consumable"]', 0, None),
+    catalog_item(1055, "Doran's Blade", 450, '["Damage", "Lane"]', 0, None),
+    catalog_item(3877, "Bloodsong", 400, '["GoldPer", "Lane"]', 0, 2),
+    catalog_item(1038, "B. F. Sword", 1300, '["Damage"]', 3, None),
+    catalog_item(3006, "Berserker's Greaves", 1100, '["AttackSpeed", "Boots"]', 1, 2),
+    catalog_item(3172, "Gunmetal Greaves", 1100, '["AttackSpeed", "LifeSteal"]', 0, 3),
+    catalog_item(3041, "Mejai's Soulstealer", 1500, '["SpellDamage"]', 0, 2),
+    catalog_item(3032, "Yun Tal Wildarrows", 3000, '["CriticalStrike", "Damage"]', 0, 3),
+    catalog_item(6676, "The Collector", 3000, '["CriticalStrike", "Damage"]', 0, 3),
+    catalog_item(3031, "Infinity Edge", 3500, '["CriticalStrike", "Damage"]', 0, 2),
+    catalog_item(3036, "Lord Dominik's Regards", 3300, '["CriticalStrike"]', 0, 3),
+]
+
+ITEM_MINUTE_FEATURES = ("first_item_minute", "second_item_minute", "third_item_minute")
+
+
+def test_a_completed_item_builds_into_nothing_has_depth_two_or_more_and_costs_2000_gold(
+    tmp_path,
+):
+    seed_match(tmp_path)
+    db.replace_item_catalog(ITEM_CATALOG_16_23)
+    store_timeline(
+        "NA1_1",
+        "p1",
+        [],
+        purchases=[
+            purchase(ME, 0, 3340),
+            purchase(ME, 60, 1055),
+            purchase(ME, 60, 2003),
+            purchase(ME, 360, 1038),
+            purchase(ALLY, 480, 6676),
+            purchase(ME, 540, 3006),
+            purchase(ME, 540, 3877),
+            purchase(ME, 690, 3032),
+            purchase(ME, 900, 3172),
+            purchase(ME, 960, 3041),
+            purchase(ME, 1080, 6676),
+            purchase(ME, 1485, 3031),
+            purchase(ME, 1800, 3036),
+        ],
+    )
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert {name: values[name] for name in ITEM_MINUTE_FEATURES} == {
+        "first_item_minute": 11.5,
+        "second_item_minute": 18.0,
+        "third_item_minute": 24.75,
+    }
+
+
+def test_only_the_items_the_player_completed_become_features(tmp_path):
+    seed_match(tmp_path)
+    db.replace_item_catalog(ITEM_CATALOG_16_23)
+    store_timeline(
+        "NA1_1",
+        "p1",
+        [],
+        purchases=[purchase(ME, 600, 999_999), purchase(ME, 720, 6676)],
+    )
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert values["first_item_minute"] == 12.0
+    assert "second_item_minute" not in values
+    assert "third_item_minute" not in values
+
+
+def test_without_an_item_catalog_a_game_has_no_item_timing(tmp_path):
+    seed_match(tmp_path)
+    store_timeline("NA1_1", "p1", [death_alone(5)], purchases=[purchase(ME, 720, 6676)])
+    build_features("NA1_1", "p1")
+    values = feature_values("NA1_1", "p1")
+    db.close_connection()
+
+    assert set(values).isdisjoint(ITEM_MINUTE_FEATURES)
+    assert values["deaths_before_14_min"] == 1
 
 
 def test_pattern_deaths_are_flagged_end_to_end(tmp_path):

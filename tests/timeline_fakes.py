@@ -21,7 +21,13 @@ def death_outnumbered(minute):
     }
 
 
-def store_timeline(match_id, puuid, my_deaths, last_minute=20, ally_near_minutes=()):
+def purchase(participant_id, seconds, item_id):
+    return {"participant_id": participant_id, "timestamp": seconds * 1000, "item_id": item_id}
+
+
+def store_timeline(
+    match_id, puuid, my_deaths, last_minute=20, ally_near_minutes=(), purchases=()
+):
     participants = [
         (ME, puuid, 200, "Jhin", "BOTTOM"),
         (ALLY, "ally-puuid", 200, "Zyra", "UTILITY"),
@@ -82,5 +88,6 @@ def store_timeline(match_id, puuid, my_deaths, last_minute=20, ally_near_minutes
             ],
             "frames": frames,
             "kills": kills,
+            "purchases": [{"match_id": match_id, **row} for row in purchases],
         },
     )
