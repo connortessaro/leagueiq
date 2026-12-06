@@ -58,19 +58,26 @@ def rebuild_riot_game(match_id: str) -> str:
     timeline = db.get_raw_riot_payload(match_id, "timeline")
     if match is None or timeline is None:
         raise CannotRebuild("the raw match or timeline is missing")
-    puuid = db.get_puuid_by_match_id(match_id)
-    if puuid is None:
-        raise CannotRebuild("no stored game has this match id")
-    match_rows = format_match_rows(match, timeline, puuid)
-    if match_rows is None:
-        raise CannotRebuild("the player is not in the raw match")
-    formatted_match, events = match_rows
+    stored_puuids = [
+        player["puuid"]
+        for player in match["info"]["participants"]
+        if db.get_match(match_id, player["puuid"]) is not None
+    ]
+    if not stored_puuids:
+        raise CannotRebuild("no stored player of this game is in the raw match")
+    rows_by_player = [
+        rows
+        for rows in (format_match_rows(match, timeline, puuid) for puuid in stored_puuids)
+        if rows is not None
+    ]
     timeline_rows = format_timeline_rows(match, timeline)
     with db.transaction():
-        db.update_match(formatted_match)
-        db.replace_events(match_id, puuid, events)
+        for formatted_match, events in rows_by_player:
+            db.update_match(formatted_match)
+            db.replace_events(match_id, formatted_match["puuid"], events)
         db.replace_timeline(match_id, timeline_rows)
-    return f"{len(events)} events, {len(timeline_rows['frames'])} timeline frames"
+    event_count = sum(len(events) for _, events in rows_by_player)
+    return f"{event_count} events, {len(timeline_rows['frames'])} timeline frames"
 
 
 def replay_live_game(session_key: int) -> str:
