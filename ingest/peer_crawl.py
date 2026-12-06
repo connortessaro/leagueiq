@@ -154,9 +154,23 @@ def reason_to_skip(match: dict) -> str | None:
     return None
 
 
+def players_with_a_lane_opponent(match: dict) -> list[str]:
+    participants = match["info"]["participants"]
+    return [
+        player["puuid"]
+        for player in participants
+        if player["teamPosition"]
+        and any(
+            other["teamId"] != player["teamId"]
+            and other["teamPosition"] == player["teamPosition"]
+            for other in participants
+        )
+    ]
+
+
 def save_game(match: dict, timeline: dict) -> None:
     match_id = match["metadata"]["matchId"]
-    player_puuids = [player["puuid"] for player in match["info"]["participants"]]
+    player_puuids = players_with_a_lane_opponent(match)
     rows_by_player = [
         rows
         for rows in (format_match_rows(match, timeline, puuid) for puuid in player_puuids)
