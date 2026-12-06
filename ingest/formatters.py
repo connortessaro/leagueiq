@@ -105,7 +105,9 @@ def extract_timeline_checkpoints(timeline: dict, match: dict, puuid: str) -> dic
             opponent = p
             break
 
-    opponent_participant_id = str(opponent["participantId"])
+    opponent_participant_id = (
+        str(opponent["participantId"]) if opponent is not None else None
+    )
 
     for frame in timeline["info"]["frames"]:
         timestamp = frame["timestamp"]
@@ -115,13 +117,12 @@ def extract_timeline_checkpoints(timeline: dict, match: dict, puuid: str) -> dic
 
         if timestamp >= 89000 and timestamp <= 910000:
             fifteen_min_frame = participant_frames[participant_id]
-            opp_fifteen_min_frame = participant_frames[opponent_participant_id]
+            if opponent_participant_id is not None:
+                opp_fifteen_min_frame = participant_frames[opponent_participant_id]
 
-    if (
-        ten_min_frame is None
-        or fifteen_min_frame is None
-        or opp_fifteen_min_frame is None
-    ):
+    if ten_min_frame is None or fifteen_min_frame is None:
+        return None
+    if opponent_participant_id is not None and opp_fifteen_min_frame is None:
         return None
 
     cs_at_10 = ten_min_frame["minionsKilled"] + ten_min_frame["jungleMinionsKilled"]
@@ -129,9 +130,10 @@ def extract_timeline_checkpoints(timeline: dict, match: dict, puuid: str) -> dic
     xp_at_10 = ten_min_frame["xp"]
     level_at_10 = ten_min_frame.get("level")
     gold_at_15 = fifteen_min_frame["totalGold"]
-    oppo_gold_at_15 = opp_fifteen_min_frame["totalGold"]
 
-    gold_diff_at_15 = gold_at_15 - oppo_gold_at_15
+    gold_diff_at_15 = None
+    if opp_fifteen_min_frame is not None:
+        gold_diff_at_15 = gold_at_15 - opp_fifteen_min_frame["totalGold"]
 
     checkpoints = {
         "cs_at_10": cs_at_10,
