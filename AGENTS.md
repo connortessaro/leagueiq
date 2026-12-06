@@ -23,6 +23,7 @@ Put the LLM variables in `ui/.env.local` too. The dashboard does not read the ro
 | `uv run python scripts/import_history.py 'Name#Tagline' 50` | Imports past ranked games, then rebuilds features and rules. |
 | `uv run python scripts/rebuild_features.py` | Recomputes features and rules for every stored game. It keeps the old values for a game that fails. |
 | `uv run python scripts/backfill_timelines.py [db_path]` | Fetches and stores timelines for games that have none. `db_path` defaults to `match_autopsy.db` in the current folder, so run it from the repo root. |
+| `uv run python scripts/backfill_raw_riot.py [db_path]` | Fetches and stores the raw Riot match and timeline JSON for stored games that lack it. It skips a game Riot cannot return and stops on a rejected key. Rerunning it fetches nothing for games already done. |
 | `uv run python scripts/dump_live_api.py` | Saves the Live Client responses of a running game to `tests/fixtures/live/`. |
 
 ## Check your work
