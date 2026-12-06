@@ -338,6 +338,28 @@ def init_db():
     """
     )
 
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS raw_live_snapshots (
+        session_key INTEGER NOT NULL,
+        game_time_ms INTEGER NOT NULL,
+        payload BLOB NOT NULL,
+        PRIMARY KEY (session_key, game_time_ms)
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS raw_live_events (
+        session_key INTEGER NOT NULL,
+        event_id INTEGER NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (session_key, event_id)
+    )
+    """
+    )
+
     _conn().commit()
 
 
@@ -967,3 +989,43 @@ def get_riot_match_ids_without_raw_payloads() -> list[str]:
         """
     )
     return [row[0] for row in _cur().fetchall()]
+
+
+@in_transaction
+def insert_raw_live_snapshot(session_key: int, game_time_ms: int, payload: dict) -> None:
+    _cur().execute(
+        "INSERT OR IGNORE INTO raw_live_snapshots (session_key, game_time_ms, payload) "
+        "VALUES (?, ?, ?)",
+        (session_key, game_time_ms, pack(payload)),
+    )
+
+
+@in_transaction
+def insert_raw_live_event(session_key: int, event_id: int, event: dict) -> None:
+    _cur().execute(
+        "INSERT OR IGNORE INTO raw_live_events (session_key, event_id, payload) "
+        "VALUES (?, ?, ?)",
+        (session_key, event_id, json.dumps(event)),
+    )
+
+
+@locked
+def get_raw_live_snapshots(session_key: int) -> list[dict]:
+    _cur().execute(
+        "SELECT game_time_ms, payload FROM raw_live_snapshots "
+        "WHERE session_key = ? ORDER BY game_time_ms",
+        (session_key,),
+    )
+    return [
+        {"game_time_ms": row[0], "payload": unpack(row[1])}
+        for row in _cur().fetchall()
+    ]
+
+
+@locked
+def get_raw_live_events(session_key: int) -> list[dict]:
+    _cur().execute(
+        "SELECT payload FROM raw_live_events WHERE session_key = ? ORDER BY event_id",
+        (session_key,),
+    )
+    return [json.loads(row[0]) for row in _cur().fetchall()]

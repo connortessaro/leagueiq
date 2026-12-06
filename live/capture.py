@@ -39,14 +39,18 @@ class GameCapture:
     def on_game_end(self, result: str | None) -> None:
         self.win = GAME_END_RESULTS.get(result or "")
 
+    def start_session(self) -> int:
+        if self.session_key is None:
+            self.session_key = int(time.time() * 1000)
+        return self.session_key
+
     def on_poll(
         self,
         game_time: float,
         me: dict,
         playerlist: list[dict],
     ) -> CaptureMark | None:
-        if self.session_key is None:
-            self.session_key = int(time.time() * 1000)
+        self.start_session()
         scores = me.get("scores") or {}
         bucket = int(game_time // MARK_BUCKET_SECONDS)
         raw_gold = me.get("totalGold")
