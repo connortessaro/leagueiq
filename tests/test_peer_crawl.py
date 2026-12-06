@@ -176,6 +176,26 @@ def test_opening_the_peer_file_again_keeps_its_games(peer_db, riot, clock):
     assert len(db.get_all_match_ids()) == 6
 
 
+def test_a_player_without_a_lane_opponent_is_left_out_and_the_game_kept(
+    peer_db, riot, clock
+):
+    riot.list_players("III", [["silver-a"]])
+    match = riot.publish("NA1_1", "silver-a")
+    riot.publish("NA1_2", "silver-a")
+    no_position = {
+        **match["info"]["participants"][1],
+        "participantId": 3,
+        "puuid": "silver-no-position",
+        "teamPosition": "",
+    }
+    match["info"]["participants"].append(no_position)
+    result = crawl(clock)
+    assert result.stored == 2
+    assert db.get_match("NA1_1", "silver-a") is not None
+    assert db.get_match("NA1_1", OPPONENT_PUUID) is not None
+    assert db.get_match("NA1_1", "silver-no-position") is None
+
+
 def test_rebuild_from_raw_restores_every_player_of_a_peer_game(peer_db, riot, clock):
     two_players_with_three_games(riot)
     crawl(clock)
