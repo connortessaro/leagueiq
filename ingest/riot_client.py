@@ -10,6 +10,8 @@ load_dotenv()
 API_KEY = os.getenv("RIOT_API_KEY") or ""
 REQUEST_TIMEOUT_SECONDS = 10
 RIOT_BASE_URL = "https://americas.api.riotgames.com"
+NA_PLATFORM_BASE_URL = "https://na1.api.riotgames.com"
+RANKED_SOLO_QUEUE_ID = 420
 RATE_LIMIT_RETRIES = 5
 DEFAULT_RETRY_SECONDS = 10
 MAX_RETRY_WAIT_SECONDS = 120
@@ -38,10 +40,10 @@ def retry_seconds(response) -> int:
         return DEFAULT_RETRY_SECONDS
 
 
-def riot_get(path: str):
+def riot_get(path: str, base_url: str = RIOT_BASE_URL):
     for _ in range(RATE_LIMIT_RETRIES):
         response = requests.get(
-            f"{RIOT_BASE_URL}{path}",
+            f"{base_url}{path}",
             headers={"X-RIOT-TOKEN": API_KEY},
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
@@ -79,6 +81,22 @@ def fetch_match_ids(puuid: str, count: int = 20) -> list[str]:
     if count < 0 or count > 100:
         raise ValueError("Count must be between 0 and 100")
     return riot_get(f"/lol/match/v5/matches/by-puuid/{puuid}/ids?count={count}")
+
+
+def fetch_ranked_solo_match_ids(puuid: str, count: int) -> list[str]:
+    if count < 0 or count > 100:
+        raise ValueError("Count must be between 0 and 100")
+    return riot_get(
+        f"/lol/match/v5/matches/by-puuid/{puuid}/ids"
+        f"?queue={RANKED_SOLO_QUEUE_ID}&count={count}"
+    )
+
+
+def fetch_league_entries(tier: str, division: str, page: int = 1) -> list[dict]:
+    return riot_get(
+        f"/lol/league/v4/entries/RANKED_SOLO_5x5/{tier}/{division}?page={page}",
+        base_url=NA_PLATFORM_BASE_URL,
+    )
 
 
 def fetch_match(matchId: str) -> dict:
