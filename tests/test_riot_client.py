@@ -124,3 +124,38 @@ def test_rate_limit_longer_than_two_minutes_gives_up_without_waiting(monkeypatch
     with pytest.raises(RiotRateLimited):
         riot_client.fetch_match("NA1_1")
     assert slept == []
+
+
+def test_league_entries_come_from_the_na_platform_host(monkeypatch):
+    entries = [{"puuid": "silver-1", "tier": "SILVER", "rank": "III"}]
+    requests_seen = answer_every_request_with(monkeypatch, FakeResponse(200, entries))
+    assert riot_client.fetch_league_entries("SILVER", "III", page=2) == entries
+    assert requests_seen[0]["url"] == (
+        "https://na1.api.riotgames.com/lol/league/v4/entries/RANKED_SOLO_5x5/SILVER/III?page=2"
+    )
+
+
+def test_league_entries_wait_out_a_rate_limit(monkeypatch):
+    slept = answer_requests_in_order(
+        monkeypatch,
+        [
+            FakeResponse(429, headers={"Retry-After": "3"}),
+            FakeResponse(200, [{"puuid": "silver-4"}]),
+        ],
+    )
+    assert riot_client.fetch_league_entries("SILVER", "IV") == [{"puuid": "silver-4"}]
+    assert slept == [3]
+
+
+def test_league_entries_with_a_rejected_key_raise_key_rejected(monkeypatch):
+    answer_every_request_with(monkeypatch, FakeResponse(403))
+    with pytest.raises(RiotKeyRejected):
+        riot_client.fetch_league_entries("SILVER", "III")
+
+
+def test_ranked_solo_match_ids_ask_only_for_queue_420(monkeypatch):
+    requests_seen = answer_every_request_with(monkeypatch, FakeResponse(200, ["NA1_9"]))
+    assert riot_client.fetch_ranked_solo_match_ids("silver-1", 5) == ["NA1_9"]
+    assert requests_seen[0]["url"] == (
+        "https://americas.api.riotgames.com/lol/match/v5/matches/by-puuid/silver-1/ids?queue=420&count=5"
+    )
