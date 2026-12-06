@@ -3,6 +3,7 @@ import pytest
 import storage.db as db
 import storage.peer_store as peer_store
 from ingest.peer_crawl import CrawlPlan, call_budget, crawl_peers
+from ingest.rebuild_from_raw import rebuild_from_raw
 from ingest.request_pacing import RequestPacer
 from ingest.riot_client import RiotKeyRejected, RiotRateLimited
 from tests.peer_fakes import FakePeerRiotApi
@@ -173,3 +174,19 @@ def test_opening_the_peer_file_again_keeps_its_games(peer_db, riot, clock):
     peer_store.init_peer_db()
     assert db.get_match("NA1_1", OPPONENT_PUUID) is not None
     assert len(db.get_all_match_ids()) == 6
+
+
+def test_rebuild_from_raw_restores_every_player_of_a_peer_game(peer_db, riot, clock):
+    two_players_with_three_games(riot)
+    crawl(clock)
+    players = ("silver-a", OPPONENT_PUUID)
+    stored = {puuid: db.get_match("NA1_1", puuid) for puuid in players}
+    stored_events = {puuid: db.get_events("NA1_1", puuid) for puuid in players}
+    with db.transaction():
+        db._cur().execute("UPDATE matches SET cs_at_10 = NULL, kills = NULL")
+        db._cur().execute("DELETE FROM events")
+    results = rebuild_from_raw()
+    assert [result for result in results if result.outcome != "rebuilt"] == []
+    for puuid in players:
+        assert db.get_match("NA1_1", puuid) == stored[puuid]
+        assert db.get_events("NA1_1", puuid) == stored_events[puuid]
