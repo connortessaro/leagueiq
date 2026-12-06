@@ -2,6 +2,7 @@ import pytest
 
 import ingest.ingest_pipeline as pipeline
 import storage.db as db
+from tests.riot_fakes import make_riot_match
 
 
 def make_match(match_id, puuid, **overrides):
@@ -318,3 +319,23 @@ def test_a_failed_event_insert_leaves_no_row_of_the_game(temp_db, monkeypatch):
     assert db.get_events("NA1_NEW", RIOT_PUUID) == []
     assert db.get_timeline("NA1_NEW")["participants"] == []
     assert not db.has_timeline("NA1_NEW")
+
+
+def test_a_game_with_no_lane_opponent_is_stored_with_its_ten_minute_numbers(
+    temp_db, monkeypatch
+):
+    fake_riot = install_fake_riot(monkeypatch)
+    match = make_riot_match(
+        "NA1_NO_LANE", RIOT_PUUID, "Jhin", ended_after_capture_start()
+    )
+    match["info"]["participants"][0]["teamPosition"] = ""
+    fake_riot.publish(match)
+
+    stored = pipeline.ingest_single_match("NA1_NO_LANE", RIOT_PUUID)
+
+    assert stored is True
+    row = db.get_match("NA1_NO_LANE", RIOT_PUUID)
+    assert row is not None
+    assert row["cs_at_10"] == 80
+    assert row["gold_at_10"] == 4100
+    assert row["gold_diff_at_15"] is None
