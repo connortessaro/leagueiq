@@ -5,6 +5,8 @@ import sqlite3
 import threading
 import time
 
+from storage.raw_payload import pack, unpack
+
 
 connect: sqlite3.Connection | None = None
 cursor: sqlite3.Cursor | None = None
@@ -320,6 +322,18 @@ def init_db():
         x INTEGER,
         y INTEGER,
         PRIMARY KEY (match_id, timestamp, victim_id)
+    )
+    """
+    )
+
+    _cur().execute(
+        """
+    CREATE TABLE IF NOT EXISTS raw_riot_payloads (
+        match_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        payload BLOB NOT NULL,
+        stored_at INTEGER NOT NULL,
+        PRIMARY KEY (match_id, kind)
     )
     """
     )
@@ -918,3 +932,38 @@ def get_timeline(match_id: str) -> dict:
     for kill in timeline["kills"]:
         kill["assisting_ids"] = json.loads(kill["assisting_ids"])
     return timeline
+
+
+@in_transaction
+def insert_raw_riot_payload(match_id: str, kind: str, payload) -> None:
+    _cur().execute(
+        "INSERT OR REPLACE INTO raw_riot_payloads (match_id, kind, payload, stored_at) "
+        "VALUES (?, ?, ?, ?)",
+        (match_id, kind, pack(payload), int(time.time() * 1000)),
+    )
+
+
+@locked
+def get_raw_riot_payload(match_id: str, kind: str):
+    _cur().execute(
+        "SELECT payload FROM raw_riot_payloads WHERE match_id = ? AND kind = ?",
+        (match_id, kind),
+    )
+    row = _cur().fetchone()
+    return unpack(row[0]) if row else None
+
+
+@locked
+def get_riot_match_ids_without_raw_payloads() -> list[str]:
+    _cur().execute(
+        """
+        SELECT m.match_id FROM matches m
+        WHERE substr(m.match_id, 1, 5) != 'LIVE_'
+          AND (
+            SELECT COUNT(*) FROM raw_riot_payloads r
+            WHERE r.match_id = m.match_id AND r.kind IN ('match', 'timeline')
+          ) < 2
+        ORDER BY m.match_date DESC
+        """
+    )
+    return [row[0] for row in _cur().fetchall()]

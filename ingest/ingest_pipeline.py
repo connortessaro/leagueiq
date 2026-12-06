@@ -1,4 +1,6 @@
 from ingest.riot_client import (
+    RiotError,
+    RiotKeyRejected,
     RiotNotFound,
     fetch_puuid,
     fetch_match_ids,
@@ -73,7 +75,14 @@ def ingest_single_match(match_id: str, puuid: str, ranked_only: bool = True) -> 
     return True
 
 
+def store_raw_riot_payloads(match_id: str, match: dict, timeline: dict) -> None:
+    with db.transaction():
+        db.insert_raw_riot_payload(match_id, "match", match)
+        db.insert_raw_riot_payload(match_id, "timeline", timeline)
+
+
 def store_timeline(match: dict, timeline: dict) -> dict:
+    match_id = match["metadata"]["matchId"]
     timeline_rows = {
         "participants": format_participants(match),
         "frames": format_participant_frames(timeline),
@@ -82,7 +91,9 @@ def store_timeline(match: dict, timeline: dict) -> dict:
         "purchases": format_item_purchases(timeline),
         "towers_destroyed": format_towers_destroyed(timeline),
     }
-    db.replace_timeline(match["metadata"]["matchId"], timeline_rows)
+    with db.transaction():
+        store_raw_riot_payloads(match_id, match, timeline)
+        db.replace_timeline(match_id, timeline_rows)
     return {
         "frames": len(timeline_rows["frames"]),
         "kills": len(timeline_rows["kills"]),
@@ -98,6 +109,22 @@ def backfill_timelines() -> list[dict]:
         counts = store_timeline(fetch_match(match_id), fetch_match_timeline(match_id))
         stored.append({"match_id": match_id, **counts})
     return stored
+
+
+def backfill_raw_riot_payloads() -> list[dict]:
+    results = []
+    for match_id in db.get_riot_match_ids_without_raw_payloads():
+        try:
+            match = fetch_match(match_id)
+            timeline = fetch_match_timeline(match_id)
+        except RiotKeyRejected:
+            raise
+        except RiotError as error:
+            results.append({"match_id": match_id, "stored": False, "reason": str(error)})
+            continue
+        store_raw_riot_payloads(match_id, match, timeline)
+        results.append({"match_id": match_id, "stored": True, "reason": None})
+    return results
 
 
 def is_the_captured_game(
