@@ -143,10 +143,36 @@ def extract_features(match_id: str, puuid: str) -> list[dict]:
     return features
 
 
+MINUTE_MS = 60_000
+COMPLETED_ITEM_MIN_GOLD = 2000
+ITEM_MINUTE_FEATURES = ("first_item_minute", "second_item_minute", "third_item_minute")
+
+
+def is_completed_item(item: dict) -> bool:
+    return (
+        item["builds_into_count"] == 0
+        and item["depth"] is not None
+        and item["depth"] >= 2
+        and item["total_gold"] >= COMPLETED_ITEM_MIN_GOLD
+    )
+
+
+def completed_item_minutes(purchases: list[dict], participant_id: int) -> list[float]:
+    catalog = db.get_item_catalog()
+    return [
+        purchase["timestamp"] / MINUTE_MS
+        for purchase in purchases
+        if purchase["participant_id"] == participant_id
+        and purchase["item_id"] in catalog
+        and is_completed_item(catalog[purchase["item_id"]])
+    ]
+
+
 def timeline_features(match_id: str, puuid: str) -> list[dict]:
     if not db.has_timeline(match_id):
         return []
-    game = game_from_timeline(db.get_timeline(match_id), puuid)
+    timeline = db.get_timeline(match_id)
+    game = game_from_timeline(timeline, puuid)
     if game is None:
         return []
     values: dict[str, float] = {
@@ -156,6 +182,9 @@ def timeline_features(match_id: str, puuid: str) -> list[dict]:
     values["deaths_before_14_min"] = sum(
         death.timestamp < LANING_ENDS_MS for death in game.my_deaths
     )
+    item_minutes = completed_item_minutes(timeline["purchases"], game.me)
+    for feature_name, minute in zip(ITEM_MINUTE_FEATURES, item_minutes):
+        values[feature_name] = minute
     share = teammate_near_share(game)
     if share is not None:
         values[TEAMMATE_NEAR_SHARE] = share
