@@ -69,9 +69,6 @@ def format_match_events(
 
             if event_type is None:
                 continue
-            print(
-                f"formatted event: {event_type} at {event['timestamp']} for participant {participant_id}"
-            )
             events_list.append(
                 {
                     "match_id": timeline["metadata"]["matchId"],
