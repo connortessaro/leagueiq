@@ -73,6 +73,8 @@ Start the dashboard in a second terminal. It serves on http://localhost:3000.
 uv run leagueiq ui
 ```
 
+The dashboard reads `match_autopsy.db`, and the watcher creates that file when it starts. Until the file exists, every dashboard page shows "This page did not load".
+
 Only one watcher runs at a time. A second one prints "Another watcher is already running."
 
 ### Import past games
