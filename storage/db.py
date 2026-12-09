@@ -756,15 +756,6 @@ def get_focus_history(limit: int = 10) -> list[dict]:
 
 
 @locked
-def get_recent_match_ids(limit: int = 10) -> list[tuple[str, str]]:
-    _cur().execute(
-        "SELECT match_id, puuid FROM matches ORDER BY match_date DESC LIMIT ?",
-        (limit,),
-    )
-    return [(row[0], row[1]) for row in _cur().fetchall()]
-
-
-@locked
 def get_recent_riot_match_ids_with_feature(
     puuid: str, feature_name: str, limit: int
 ) -> list[str]:
