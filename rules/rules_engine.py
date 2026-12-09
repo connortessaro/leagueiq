@@ -273,7 +273,7 @@ def combat_stat_check(features: list[dict]) -> list[RuleType]:
     for feature in features:
         feature_name = feature["feature_name"]
 
-        if feature["feature_name"] == "kill_participation":
+        if feature_name == "kill_participation":
             kp = feature["feature_value"]
             if kp >= 0.7:
                 rule = RuleType(
@@ -300,11 +300,11 @@ def combat_stat_check(features: list[dict]) -> list[RuleType]:
                     severity=4,
                 )
             triggered_rules.append(rule)
-        elif feature["feature_name"] == "deaths_per_10_min":
+        elif feature_name == "deaths_per_10_min":
             triggered_rules.append(
                 FAMILIES_BY_FEATURE["deaths_per_10_min"].score(feature["feature_value"])
             )
-        elif feature["feature_name"] == "damage_per_min":
+        elif feature_name == "damage_per_min":
             dpm = feature["feature_value"]
             if dpm < 300:
                 rule = RuleType(
@@ -346,7 +346,7 @@ def vision_check(features: list[dict]) -> list[RuleType]:
     for feature in features:
         feature_name = feature["feature_name"]
 
-        if feature["feature_name"] == "vision_score_per_min":
+        if feature_name == "vision_score_per_min":
             triggered_rules.append(
                 FAMILIES_BY_FEATURE["vision_score_per_min"].score(feature["feature_value"])
             )

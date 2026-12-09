@@ -6,7 +6,6 @@ from coach.review import generate_review
 from features.feature_builder import build_features
 from report.report_builder import build_match_report
 from rules.rules_engine import evaluate_rules
-from rules.types import RuleType
 import storage.db as db
 
 ROLE_HISTORY_GAMES = 20
