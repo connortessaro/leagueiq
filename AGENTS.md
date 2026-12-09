@@ -40,9 +40,10 @@ Run all of these before you call work done.
 | --- | --- | --- |
 | `uv run pytest` | Python tests in `tests/` | All pass. |
 | `uv run pyright` | Python types | 0 errors. |
+| `uv run ruff check` | Python lint | "All checks passed!" |
 | `cd ui && npm test` | UI tests, `src/**/*.test.ts` | All pass. |
 | `cd ui && npx next typegen && npx tsc --noEmit` | UI types. `typegen` writes the `PageProps` and `LayoutProps` types that the pages use. Without it, a clean clone reports 5 errors. | No output after `typegen`. |
-| `cd ui && npm run lint` | ESLint | 3 errors, all in `src/components/ai-elements/code-block.tsx`, and 1 warning. Add none. |
+| `cd ui && npm run lint` | ESLint | No errors or warnings. |
 | `cd ui && npm run build` | Production build | Succeeds. |
 | `cd ui && node scripts/check-contrast.mjs` | Color contrast of the tokens in `globals.css` | "0 below WCAG AA". Run it after any color change. |
 
