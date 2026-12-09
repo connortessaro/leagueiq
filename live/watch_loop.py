@@ -228,7 +228,9 @@ class WatchLoop:
                 db.merge_live_match_into(live_match_id, row_to_review["match_id"])
             self.review_match(row_to_review, lookup.coach_lines)
 
-    def row_ready_for_review(self, lookup: PendingRiotLookup, now: float) -> dict | None:
+    def row_ready_for_review(
+        self, lookup: PendingRiotLookup, now: float
+    ) -> dict | None:
         try:
             riot_match_id = find_finished_riot_match(
                 lookup.riot_puuid,
@@ -332,9 +334,7 @@ class WatchLoop:
 
     def send_coach_notification(self, message: str) -> None:
         self.notify(f"COACH: {message}")
-        script = (
-            f'display notification "{message}" with title "LeagueIQ Coach"'
-        )
+        script = f'display notification "{message}" with title "LeagueIQ Coach"'
         subprocess.run(["osascript", "-e", script], capture_output=True)
 
 

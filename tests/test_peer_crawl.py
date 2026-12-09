@@ -164,7 +164,9 @@ def test_dry_run_budget_counts_listing_match_ids_and_two_calls_per_game():
 
 
 def test_dry_run_budget_is_capped_by_the_games_the_players_can_give():
-    budget = call_budget(CrawlPlan(player_count=8, match_ids_per_player=5, game_limit=1500))
+    budget = call_budget(
+        CrawlPlan(player_count=8, match_ids_per_player=5, game_limit=1500)
+    )
     assert budget.requests == 1 + 8 + 80
 
 

@@ -95,9 +95,13 @@ def main() -> int:
     peer_rows = load_player_games(open_read_only(arguments.db), arguments.role)
     compare_medians = None
     if arguments.compare_db is not None:
-        my_rows = load_player_games(open_read_only(arguments.compare_db), arguments.role)
+        my_rows = load_player_games(
+            open_read_only(arguments.compare_db), arguments.role
+        )
         compare_medians = feature_medians(my_rows)
-        print(f"Your {len(my_rows)} games at {arguments.role} from {arguments.compare_db}")
+        print(
+            f"Your {len(my_rows)} games at {arguments.role} from {arguments.compare_db}"
+        )
     title = f"{arguments.tier_label.capitalize()} {arguments.role} players in {arguments.db}"
     print_baseline(build_peer_baseline(peer_rows), title, compare_medians)
     return 0

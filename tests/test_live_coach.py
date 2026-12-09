@@ -49,13 +49,26 @@ def test_find_me_returns_none_when_absent():
 
 def test_review_prompt_includes_coach_lines():
     player = make_player("Me#1103", "Jinx")
-    summary = {**player, "champion_name": "Jinx", "win": True,
-               "kills": 2, "deaths": 1, "assists": 3,
-               "game_cs_per_minute": 6.5, "vision_score": 10,
-               "gold_at_10": 3500, "gold_diff_at_15": 200}
-    rules = [RuleType(rule_name="Poor Vision Control", message="low vision", severity=4)]
+    summary = {
+        **player,
+        "champion_name": "Jinx",
+        "win": True,
+        "kills": 2,
+        "deaths": 1,
+        "assists": 3,
+        "game_cs_per_minute": 6.5,
+        "vision_score": 10,
+        "gold_at_10": 3500,
+        "gold_diff_at_15": 200,
+    }
+    rules = [
+        RuleType(rule_name="Poor Vision Control", message="low vision", severity=4)
+    ]
     prompt = build_review_prompt(
-        summary, rules, None, None,
+        summary,
+        rules,
+        None,
+        None,
         coach_lines=["Drill check (vision): no control ward on you."],
     )
     assert "Live drill corrections" in prompt

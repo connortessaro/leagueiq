@@ -316,7 +316,9 @@ def test_main_problem_becomes_the_drill_when_it_happened_again(fresh_db, monkeyp
     assert result["focus"]["rule_name"] == "Outnumbered: 2+ deaths"
 
 
-def test_model_picks_the_drill_when_the_main_problem_did_not_happen(fresh_db, monkeypatch):
+def test_model_picks_the_drill_when_the_main_problem_did_not_happen(
+    fresh_db, monkeypatch
+):
     earlier_riot_game(
         "NA1_1",
         1_000,
@@ -327,7 +329,10 @@ def test_model_picks_the_drill_when_the_main_problem_did_not_happen(fresh_db, mo
         coach.review,
         "ask_model",
         model_replies(
-            {"review": "Farm more.", "focus": {"rule_name": "Poor Early CS", "text": "last-hit"}}
+            {
+                "review": "Farm more.",
+                "focus": {"rule_name": "Poor Early CS", "text": "last-hit"},
+            }
         ),
     )
 
@@ -384,9 +389,14 @@ def test_off_role_game_leaves_the_drill_ungraded(fresh_db, monkeypatch):
     assign_lane("NA1_9", "TOP")
     open_drill("Poor Early CS", text="farm")
     monkeypatch.setattr(
-        coach.review, "ask_model", model_replies(
-            {"review": "Rough game.", "focus": {"rule_name": "Poor Early CS", "text": "farm"}}
-        )
+        coach.review,
+        "ask_model",
+        model_replies(
+            {
+                "review": "Rough game.",
+                "focus": {"rule_name": "Poor Early CS", "text": "farm"},
+            }
+        ),
     )
 
     process_finished_match(
@@ -410,7 +420,10 @@ def test_game_in_the_usual_role_grades_the_drill(fresh_db, monkeypatch):
         coach.review,
         "ask_model",
         model_replies(
-            {"review": "Farm more.", "focus": {"rule_name": "Poor Early CS", "text": "farm"}}
+            {
+                "review": "Farm more.",
+                "focus": {"rule_name": "Poor Early CS", "text": "farm"},
+            }
         ),
     )
 

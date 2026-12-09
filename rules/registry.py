@@ -1,8 +1,12 @@
-
 from dataclasses import dataclass
 from typing import Callable
 
-from analysis.death_patterns import PATTERN_FEATURES, PATTERN_ORDER, PATTERNS, TEAMMATE_NEAR_SHARE
+from analysis.death_patterns import (
+    PATTERN_FEATURES,
+    PATTERN_ORDER,
+    PATTERNS,
+    TEAMMATE_NEAR_SHARE,
+)
 from rules.types import RuleType
 
 
@@ -17,17 +21,25 @@ class RuleFamily:
 
 def score_levels(value: float) -> RuleType:
     if value >= 7:
-        return RuleType("Good Early Levels", "Player hit a strong level at 10 minutes.", 1)
+        return RuleType(
+            "Good Early Levels", "Player hit a strong level at 10 minutes.", 1
+        )
     if value >= 6:
-        return RuleType("Decent Early Levels", "Player had an average level at 10 minutes.", 2)
-    return RuleType("Poor Early Levels", "Player was behind on levels at 10 minutes.", 4)
+        return RuleType(
+            "Decent Early Levels", "Player had an average level at 10 minutes.", 2
+        )
+    return RuleType(
+        "Poor Early Levels", "Player was behind on levels at 10 minutes.", 4
+    )
 
 
 def live_levels(game_time: float, me: dict, context: dict) -> str | None:
     level = me.get("level") or 0
     minutes = game_time / 60
     expected = {5: 5, 10: 7, 15: 9, 20: 11}
-    marks_reached = [mark_minutes for mark_minutes in expected if minutes >= mark_minutes]
+    marks_reached = [
+        mark_minutes for mark_minutes in expected if minutes >= mark_minutes
+    ]
     if not marks_reached:
         return None
     target = expected[max(marks_reached)]
@@ -42,9 +54,13 @@ def live_levels(game_time: float, me: dict, context: dict) -> str | None:
 
 def score_cs(value: float) -> RuleType:
     if value >= 70:
-        return RuleType("Good Early CS", "Player had good creep score at 10 minutes.", 1)
+        return RuleType(
+            "Good Early CS", "Player had good creep score at 10 minutes.", 1
+        )
     if value >= 50:
-        return RuleType("Decent Early CS", "Player had average creep score at 10 minutes.", 2)
+        return RuleType(
+            "Decent Early CS", "Player had average creep score at 10 minutes.", 2
+        )
     return RuleType("Poor Early CS", "Player had poor creep score at 10 minutes.", 4)
 
 
@@ -52,7 +68,9 @@ def live_cs(game_time: float, me: dict, context: dict) -> str | None:
     cs = (me.get("scores") or {}).get("creepScore") or 0
     minutes = game_time / 60
     targets = {5: 30, 10: 60, 15: 95, 20: 130}
-    marks_reached = [mark_minutes for mark_minutes in targets if minutes >= mark_minutes]
+    marks_reached = [
+        mark_minutes for mark_minutes in targets if minutes >= mark_minutes
+    ]
     if not marks_reached:
         return None
     latest_mark = max(marks_reached)
@@ -83,14 +101,26 @@ def live_vision(game_time: float, me: dict, context: dict) -> str | None:
 
 def score_vision_per_min(value: float) -> RuleType:
     if value >= 1.6:
-        return RuleType("Excellent Vision Control", "Player had excellent vision score per minute.", 1)
+        return RuleType(
+            "Excellent Vision Control",
+            "Player had excellent vision score per minute.",
+            1,
+        )
     if value >= 1.2:
-        return RuleType("Good Vision Control", "Player had good vision score per minute.", 2)
+        return RuleType(
+            "Good Vision Control", "Player had good vision score per minute.", 2
+        )
     if value >= 0.6:
-        return RuleType("Average Vision Control", "Player had average vision score per minute.", 3)
+        return RuleType(
+            "Average Vision Control", "Player had average vision score per minute.", 3
+        )
     if value >= 0.4:
-        return RuleType("Poor Vision Control", "Player had poor vision score per minute.", 4)
-    return RuleType("Very Poor Vision Control", "Player had very poor vision score per minute.", 5)
+        return RuleType(
+            "Poor Vision Control", "Player had poor vision score per minute.", 4
+        )
+    return RuleType(
+        "Very Poor Vision Control", "Player had very poor vision score per minute.", 5
+    )
 
 
 def live_deaths(game_time: float, me: dict, context: dict) -> str | None:
@@ -105,7 +135,9 @@ def live_deaths(game_time: float, me: dict, context: dict) -> str | None:
 
 def score_deaths(count: float) -> RuleType:
     if count > 1:
-        return RuleType("Early Deaths", "Player died more than once in the early game.", 4)
+        return RuleType(
+            "Early Deaths", "Player died more than once in the early game.", 4
+        )
     return RuleType("Early Death", "Player died once in the early game.", 3)
 
 
@@ -129,7 +161,9 @@ def live_total_deaths(game_time: float, me: dict, context: dict) -> str | None:
 
 def score_deaths_per_10_min(value: float) -> RuleType:
     if value < 1.5:
-        return RuleType("Few Deaths", "Player died rarely for the length of the game.", 1)
+        return RuleType(
+            "Few Deaths", "Player died rarely for the length of the game.", 1
+        )
     if value < MANY_DEATHS_PER_10_MIN:
         return RuleType("Average Deaths", "Player had an average number of deaths.", 2)
     if value < 3.5:
@@ -148,7 +182,9 @@ def pattern_death_scorer(pattern: str) -> Callable[[float], RuleType]:
 
     def score(count: float) -> RuleType:
         if count >= 2:
-            return RuleType(many_deaths, f"Player died {count:.0f} times this way: {name}.", 4)
+            return RuleType(
+                many_deaths, f"Player died {count:.0f} times this way: {name}.", 4
+            )
         if count >= 1:
             return RuleType(one_death, f"Player died once this way: {name}.", 2)
         return RuleType(no_deaths, f"Player never died this way: {name}.", 1)

@@ -37,11 +37,20 @@ def item_json(version, items):
 NEWEST_ITEMS = item_json(
     "16.23.1",
     {
-        "3031": item("Infinity Edge", 3500, ["CriticalStrike", "Damage"], RIFT, depth=2),
-        "3006": item(
-            "Berserker's Greaves", 1100, ["AttackSpeed", "Boots"], RIFT, depth=2, into=["3172"]
+        "3031": item(
+            "Infinity Edge", 3500, ["CriticalStrike", "Damage"], RIFT, depth=2
         ),
-        "1038": item("B. F. Sword", 1300, ["Damage"], RIFT, into=["3031", "3072", "3026"]),
+        "3006": item(
+            "Berserker's Greaves",
+            1100,
+            ["AttackSpeed", "Boots"],
+            RIFT,
+            depth=2,
+            into=["3172"],
+        ),
+        "1038": item(
+            "B. F. Sword", 1300, ["Damage"], RIFT, into=["3031", "3072", "3026"]
+        ),
         "443054": item("Darksteel Talons", 3000, ["Damage"], ARENA_ONLY, depth=3),
     },
 )
@@ -83,7 +92,10 @@ def serve_data_dragon(monkeypatch, versions, items_by_version):
         if url == VERSIONS_URL:
             return FakeResponse(versions)
         for version, items in items_by_version.items():
-            if url == f"https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/item.json":
+            if (
+                url
+                == f"https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/item.json"
+            ):
                 return FakeResponse(items)
         raise AssertionError(f"unexpected url {url}")
 

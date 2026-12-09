@@ -57,15 +57,15 @@ def test_watch_loop_runs_a_full_game_headless(clean_db, monkeypatch):
         call_count["n"] += 1
         return game
 
+    monkeypatch.setattr(watch_loop_module.live_client, "get_live_game", fake_live_game)
     monkeypatch.setattr(
-        watch_loop_module.live_client, "get_live_game", fake_live_game
-    )
-    monkeypatch.setattr(
-        watch_loop_module.live_client, "get_playerlist",
+        watch_loop_module.live_client,
+        "get_playerlist",
         lambda: [make_player("Me#1103", "Jhin")],
     )
     monkeypatch.setattr(
-        watch_loop_module.live_client, "get_active_player_name",
+        watch_loop_module.live_client,
+        "get_active_player_name",
         lambda: "Me#1103",
     )
     monkeypatch.setattr(watch_loop_module.live_client, "get_event_data", lambda: None)
@@ -367,15 +367,21 @@ def test_a_waiting_lookup_does_not_take_the_next_game_on_the_same_champion(
     second_game_end_ms = int(clock.now() * 1000)
 
     fake_riot.error = None
-    fake_riot.publish(make_riot_match("NA1_FIRST", RIOT_PUUID, "Jhin", first_game_end_ms))
-    fake_riot.publish(make_riot_match("NA1_SECOND", RIOT_PUUID, "Jhin", second_game_end_ms))
+    fake_riot.publish(
+        make_riot_match("NA1_FIRST", RIOT_PUUID, "Jhin", first_game_end_ms)
+    )
+    fake_riot.publish(
+        make_riot_match("NA1_SECOND", RIOT_PUUID, "Jhin", second_game_end_ms)
+    )
     clock.advance(30)
     loop.poll(local_puuid)
 
     assert sorted(reviewed_match_ids()) == ["NA1_FIRST", "NA1_SECOND"]
 
 
-def test_a_restarted_watcher_reviews_the_game_left_waiting(riot_setup, monkeypatch, clean_db):
+def test_a_restarted_watcher_reviews_the_game_left_waiting(
+    riot_setup, monkeypatch, clean_db
+):
     loop, fake_riot, recorder, clock, messages = riot_setup
     loop.connect_riot_account()
     play_one_game(loop, monkeypatch)
@@ -392,7 +398,9 @@ def test_a_restarted_watcher_reviews_the_game_left_waiting(riot_setup, monkeypat
     assert reviewed[0].startswith("LIVE_")
 
 
-def test_restart_does_not_regrade_games_already_reviewed(riot_setup, monkeypatch, clean_db):
+def test_restart_does_not_regrade_games_already_reviewed(
+    riot_setup, monkeypatch, clean_db
+):
     monkeypatch.delenv("RIOT_API_KEY")
     loop, fake_riot, recorder, clock, messages = riot_setup
     loop.connect_riot_account()
@@ -542,7 +550,12 @@ def game_end_events(result):
     return {
         "Events": [
             {"EventID": 0, "EventName": "GameStart", "EventTime": 0.0},
-            {"EventID": 1, "EventName": "GameEnd", "EventTime": 1800.0, "Result": result},
+            {
+                "EventID": 1,
+                "EventName": "GameEnd",
+                "EventTime": 1800.0,
+                "Result": result,
+            },
         ]
     }
 
@@ -612,7 +625,9 @@ def test_a_game_that_fails_to_store_is_stored_and_reviewed_once_later(
             raise sqlite3.OperationalError("database is locked")
         return real_insert_match(match)
 
-    monkeypatch.setattr(watch_loop_module.db, "insert_match", insert_match_unless_locked)
+    monkeypatch.setattr(
+        watch_loop_module.db, "insert_match", insert_match_unless_locked
+    )
 
     local_puuid = play_one_game(loop, monkeypatch)
 
@@ -693,7 +708,9 @@ def test_the_same_poll_twice_keeps_one_snapshot_and_one_copy_of_each_event(
 ):
     db = watch_loop_module.db
     loop = WatchLoop(clean_db, "Me#1103", notify=lambda m: None)
-    install_live_game(monkeypatch, live_game_payload(), [make_player("Me#1103", "Jhin")])
+    install_live_game(
+        monkeypatch, live_game_payload(), [make_player("Me#1103", "Jhin")]
+    )
 
     poll_in_game(loop, 3)
 
@@ -706,7 +723,9 @@ def test_the_same_poll_twice_keeps_one_snapshot_and_one_copy_of_each_event(
 @pytest.mark.parametrize(
     "playerlist", [[], [make_player("Someone#9", "Ahri")]], ids=["empty", "not-me"]
 )
-def test_raw_data_is_kept_when_the_player_is_not_found(clean_db, monkeypatch, playerlist):
+def test_raw_data_is_kept_when_the_player_is_not_found(
+    clean_db, monkeypatch, playerlist
+):
     db = watch_loop_module.db
     loop = WatchLoop(clean_db, "Me#1103", notify=lambda m: None)
     install_live_game(monkeypatch, live_game_payload(), playerlist)
@@ -741,7 +760,9 @@ def test_a_poll_without_game_data_during_a_game_is_kept_at_time_zero(
     db = watch_loop_module.db
     messages: list[str] = []
     loop = WatchLoop(clean_db, "Me#1103", notify=messages.append)
-    install_live_game(monkeypatch, live_game_payload(), [make_player("Me#1103", "Jhin")])
+    install_live_game(
+        monkeypatch, live_game_payload(), [make_player("Me#1103", "Jhin")]
+    )
     poll_in_game(loop, 2)
     partial = {"activePlayer": {"riotId": "Me#1103"}}
     install_live_game(monkeypatch, partial, [make_player("Me#1103", "Jhin")])
@@ -762,7 +783,9 @@ def test_a_failed_raw_write_is_reported_and_capture_marks_are_still_saved(
     db = watch_loop_module.db
     messages: list[str] = []
     loop = WatchLoop(clean_db, "Me#1103", notify=messages.append)
-    install_live_game(monkeypatch, live_game_payload(), [make_player("Me#1103", "Jhin")])
+    install_live_game(
+        monkeypatch, live_game_payload(), [make_player("Me#1103", "Jhin")]
+    )
 
     def disk_full(*args):
         raise sqlite3.OperationalError("database or disk is full")

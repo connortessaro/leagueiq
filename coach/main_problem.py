@@ -41,7 +41,9 @@ def main_problem(puuid: str) -> MainProblem | None:
     )
 
 
-def main_problem_drill(problem: MainProblem | None, rules: list[RuleType]) -> dict | None:
+def main_problem_drill(
+    problem: MainProblem | None, rules: list[RuleType]
+) -> dict | None:
     if problem is None:
         return None
     feature_name = PATTERN_FEATURES[problem.pattern]

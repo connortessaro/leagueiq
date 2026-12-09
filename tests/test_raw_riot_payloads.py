@@ -55,7 +55,9 @@ def test_a_game_without_raw_data_has_none(temp_db):
     assert db.get_raw_riot_payload("NA1_1", "match") is None
 
 
-def test_raw_backfill_fills_older_games_and_skips_games_that_have_it(temp_db, fake_riot):
+def test_raw_backfill_fills_older_games_and_skips_games_that_have_it(
+    temp_db, fake_riot
+):
     old_match = publish(fake_riot, "NA1_OLD")
     db.insert_match({"match_id": "NA1_OLD", "puuid": PUUID})
     publish(fake_riot, "NA1_NEW")

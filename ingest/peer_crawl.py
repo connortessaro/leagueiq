@@ -173,7 +173,9 @@ def save_game(match: dict, timeline: dict) -> None:
     player_puuids = players_with_a_lane_opponent(match)
     rows_by_player = [
         rows
-        for rows in (format_match_rows(match, timeline, puuid) for puuid in player_puuids)
+        for rows in (
+            format_match_rows(match, timeline, puuid) for puuid in player_puuids
+        )
         if rows is not None
     ]
     with db.transaction():

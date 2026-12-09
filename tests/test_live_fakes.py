@@ -4,7 +4,9 @@ GROWING_SCORES = ("kills", "deaths", "assists", "creepScore")
 
 
 def player_by_riot_id(payload, riot_id):
-    return next(player for player in payload["allPlayers"] if player["riotId"] == riot_id)
+    return next(
+        player for player in payload["allPlayers"] if player["riotId"] == riot_id
+    )
 
 
 def test_the_mock_game_runs_about_thirty_minutes_in_five_second_steps():
@@ -12,7 +14,9 @@ def test_the_mock_game_runs_about_thirty_minutes_in_five_second_steps():
 
     assert game_times[0] == 0.0
     assert game_times[-1] == 1800.0
-    assert {later - earlier for earlier, later in zip(game_times, game_times[1:])} == {5.0}
+    assert {later - earlier for earlier, later in zip(game_times, game_times[1:])} == {
+        5.0
+    }
 
 
 def test_the_mock_game_is_consistent_from_poll_to_poll():
@@ -35,7 +39,9 @@ def test_the_mock_game_is_consistent_from_poll_to_poll():
 def test_each_player_has_one_kill_per_champion_kill_event_they_made():
     final = full_live_game()[-1]
     kill_events = [
-        event for event in final["events"]["Events"] if event["EventName"] == "ChampionKill"
+        event
+        for event in final["events"]["Events"]
+        if event["EventName"] == "ChampionKill"
     ]
 
     for player in final["allPlayers"]:

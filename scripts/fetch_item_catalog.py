@@ -26,7 +26,9 @@ def main() -> int:
     db.init_db()
     db.replace_item_catalog(rows)
     db.close_connection()
-    print(f"Stored {len(rows)} Summoner's Rift items from Data Dragon {newest_version}.")
+    print(
+        f"Stored {len(rows)} Summoner's Rift items from Data Dragon {newest_version}."
+    )
     return 0
 
 

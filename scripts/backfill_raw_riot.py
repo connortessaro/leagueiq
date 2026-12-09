@@ -15,7 +15,9 @@ def main() -> int:
     try:
         results = pipeline.backfill_raw_riot_payloads()
     except RiotKeyRejected:
-        print("Riot API key rejected. Get a new key at https://developer.riotgames.com/")
+        print(
+            "Riot API key rejected. Get a new key at https://developer.riotgames.com/"
+        )
         return 1
     for row in results:
         if row["stored"]:

@@ -60,9 +60,13 @@ class FakePeerRiotApi:
             raise self.error
 
     def install(self, monkeypatch) -> None:
-        monkeypatch.setattr(peer_crawl, "fetch_league_entries", self.fetch_league_entries)
+        monkeypatch.setattr(
+            peer_crawl, "fetch_league_entries", self.fetch_league_entries
+        )
         monkeypatch.setattr(
             peer_crawl, "fetch_ranked_solo_match_ids", self.fetch_ranked_solo_match_ids
         )
         monkeypatch.setattr(peer_crawl, "fetch_match", self.fetch_match)
-        monkeypatch.setattr(peer_crawl, "fetch_match_timeline", self.fetch_match_timeline)
+        monkeypatch.setattr(
+            peer_crawl, "fetch_match_timeline", self.fetch_match_timeline
+        )

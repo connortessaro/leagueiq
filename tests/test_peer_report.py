@@ -32,8 +32,12 @@ def test_each_feature_is_spread_into_winners_and_losers():
     ] + [player_game(f"NA1_{cs}", "b", False, cs_at_10=cs) for cs in (40, 50, 60)]
     cs_at_10 = build_peer_baseline(rows).features[0]
     assert cs_at_10.feature_name == "cs_at_10"
-    assert cs_at_10.winners == Spread(count=5, low_quarter=70, median=80, high_quarter=90)
-    assert cs_at_10.losers == Spread(count=3, low_quarter=45, median=50, high_quarter=55)
+    assert cs_at_10.winners == Spread(
+        count=5, low_quarter=70, median=80, high_quarter=90
+    )
+    assert cs_at_10.losers == Spread(
+        count=3, low_quarter=45, median=50, high_quarter=55
+    )
 
 
 def test_baseline_counts_players_and_games_it_rests_on():
@@ -66,8 +70,13 @@ def test_named_features_come_first_then_every_other_feature_present():
 
 def test_win_rate_by_gold_difference_at_15():
     diffs_and_wins = [
-        (1500, True), (1000, True), (300, True), (0, False),
-        (-200, False), (-1000, True), (-1500, False),
+        (1500, True),
+        (1000, True),
+        (300, True),
+        (0, False),
+        (-200, False),
+        (-1000, True),
+        (-1500, False),
     ]
     rows = [
         player_game(f"NA1_{index}", "a", won, gold_diff_at_15=diff)
@@ -75,7 +84,10 @@ def test_win_rate_by_gold_difference_at_15():
     ]
     buckets = build_peer_baseline(rows).gold_buckets
     assert [(bucket.games, bucket.wins) for bucket in buckets] == [
-        (2, 2), (2, 1), (1, 0), (2, 1),
+        (2, 2),
+        (2, 1),
+        (1, 0),
+        (2, 1),
     ]
 
 

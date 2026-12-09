@@ -31,9 +31,7 @@ def took_part(event: dict, participant_id: int) -> bool:
     )
 
 
-def objective_event_type(
-    event: dict, participant_id: int, team_id: int
-) -> str | None:
+def objective_event_type(event: dict, participant_id: int, team_id: int) -> str | None:
     if event["type"] == "BUILDING_KILL":
         participated_type, missed_type = STRUCTURE_EVENT_TYPES
         team_took_it = event["teamId"] != team_id
@@ -300,7 +298,10 @@ def remove_latest_purchase(
 ) -> None:
     for index in reversed(range(len(purchases))):
         purchase = purchases[index]
-        if purchase["participant_id"] == participant_id and purchase["item_id"] == item_id:
+        if (
+            purchase["participant_id"] == participant_id
+            and purchase["item_id"] == item_id
+        ):
             del purchases[index]
             return
 

@@ -52,7 +52,9 @@ def test_death_diagnosis_matches_the_dashboard(death_case):
     kill = kill_from(death_case["kill"])
     moment = positions_at(frames_from(death_case["frames"]), kill.timestamp)
 
-    diagnosis = diagnose_death(kill, moment, participants_from(death_case["participants"]))
+    diagnosis = diagnose_death(
+        kill, moment, participants_from(death_case["participants"])
+    )
 
     assert {"pattern": diagnosis.pattern, "region": diagnosis.region} == death_case[
         "expected"

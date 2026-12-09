@@ -223,7 +223,9 @@ def test_riot_row_gets_its_own_features_and_rules_after_the_merge(tmp_path):
 
     merge_live_duplicates()
     rule_names = {row["rule_name"] for row in db.get_match_rules("NA1_9", RIOT_PUUID)}
-    feature_names = {row["feature_name"] for row in db.get_features("NA1_9", RIOT_PUUID)}
+    feature_names = {
+        row["feature_name"] for row in db.get_features("NA1_9", RIOT_PUUID)
+    }
     db.close_connection()
 
     assert "Many Deaths" in rule_names
@@ -237,7 +239,9 @@ def test_rebuilt_features_include_the_riot_games_events(tmp_path):
     db.insert_event(event("NA1_9", RIOT_PUUID, "DRAGON_PARTICIPATION", 600_000))
 
     merge_live_duplicates()
-    feature_names = {row["feature_name"] for row in db.get_features("NA1_9", RIOT_PUUID)}
+    feature_names = {
+        row["feature_name"] for row in db.get_features("NA1_9", RIOT_PUUID)
+    }
     db.close_connection()
 
     assert "dragon_participation" in feature_names

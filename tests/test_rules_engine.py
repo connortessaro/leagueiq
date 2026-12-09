@@ -87,9 +87,7 @@ def test_one_early_death_gives_one_rule():
 
 
 def test_two_early_deaths_give_one_aggregated_rule():
-    rules = early_game_check(
-        [feature("early_death", 1), feature("early_death", 1)]
-    )
+    rules = early_game_check([feature("early_death", 1), feature("early_death", 1)])
     assert rule_names(rules) == ["Early Deaths"]
     assert rules[0].severity == 4
 

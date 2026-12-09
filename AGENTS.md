@@ -41,6 +41,7 @@ Run all of these before you call work done.
 | `uv run pytest` | Python tests in `tests/` | All pass. |
 | `uv run pyright` | Python types | 0 errors. |
 | `uv run ruff check` | Python lint | "All checks passed!" |
+| `uv run ruff format --check` | Python formatting. Run `uv run ruff format` to fix it. | Every file "already formatted". |
 | `cd ui && npm test` | UI tests, `src/**/*.test.ts` | All pass. |
 | `cd ui && npx next typegen && npx tsc --noEmit` | UI types. `typegen` writes the `PageProps` and `LayoutProps` types that the pages use. Without it, a clean clone reports 5 errors. | No output after `typegen`. |
 | `cd ui && npm run lint` | ESLint | No errors or warnings. |

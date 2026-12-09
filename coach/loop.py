@@ -42,7 +42,9 @@ def process_finished_match(
         )
         if played_off_role(match_summary):
             previous_outcome = UNKNOWN
-            notify(f"Last focus '{previous_focus.rule_name}': not graded, off-role game")
+            notify(
+                f"Last focus '{previous_focus.rule_name}': not graded, off-role game"
+            )
         else:
             previous_outcome = evaluate_focus(
                 rules, previous_focus, measured_features(match_id, match_row["puuid"])

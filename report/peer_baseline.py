@@ -159,7 +159,9 @@ def gold_buckets(rows: list[PlayerGame]) -> list[GoldBucket]:
             if "gold_diff_at_15" in row.features
             and gold_bucket_label(row.features["gold_diff_at_15"]) == label
         ]
-        buckets.append(GoldBucket(label, len(in_bucket), sum(row.win for row in in_bucket)))
+        buckets.append(
+            GoldBucket(label, len(in_bucket), sum(row.win for row in in_bucket))
+        )
     return buckets
 
 

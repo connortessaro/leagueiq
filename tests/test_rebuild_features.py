@@ -100,7 +100,6 @@ def test_rebuild_all_matches_covers_every_match_and_account(tmp_path):
     assert live_features
 
 
-
 def test_one_failing_match_does_not_stop_the_rest_or_lose_its_features(tmp_path):
     open_database(tmp_path)
     db.insert_match(match_row("NA1_OLDER", "p1", match_date=1_000))

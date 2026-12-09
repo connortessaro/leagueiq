@@ -128,9 +128,14 @@ def test_live_row_without_gold_raises_no_gold_rules(tmp_path):
     db.init_db()
     db.insert_match(row)
     build_features("LIVE_1000", "local:Me#1103")
-    feature_names = {f["feature_name"] for f in db.get_features("LIVE_1000", "local:Me#1103")}
+    feature_names = {
+        f["feature_name"] for f in db.get_features("LIVE_1000", "local:Me#1103")
+    }
     rule_names = {r.rule_name for r in evaluate_rules("LIVE_1000", "local:Me#1103")}
     db.close_connection()
 
-    assert not {"gold_per_min", "gold_total", "gold_at_10", "gold_diff_at_15"} & feature_names
+    assert (
+        not {"gold_per_min", "gold_total", "gold_at_10", "gold_diff_at_15"}
+        & feature_names
+    )
     assert not any("Gold" in name for name in rule_names)
