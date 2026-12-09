@@ -1,5 +1,7 @@
 # LeagueIQ
 
+[![CI](https://github.com/connortessaro/leagueiq/actions/workflows/ci.yml/badge.svg)](https://github.com/connortessaro/leagueiq/actions/workflows/ci.yml)
+
 LeagueIQ turns each League of Legends game you play into one drill for the next game.
 
 After a game it reads the match timeline, finds the habit that cost you most, and asks an LLM to write a short review. In your next game it watches your live stats against that drill and sends a macOS notification when you slip. After that game it grades the drill: accomplished, not accomplished, or unknown.
