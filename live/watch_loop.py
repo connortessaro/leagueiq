@@ -7,8 +7,6 @@ from dataclasses import dataclass
 import requests
 from dotenv import load_dotenv
 
-load_dotenv()
-
 from coach.loop import process_finished_match
 from ingest.ingest_pipeline import (
     MIN_GAME_SECONDS,
@@ -23,6 +21,8 @@ from live.monitors import GoalMonitor
 from live.snapshot import EventTracker, parse_active_player_name, parse_events
 from live.watcher import GameWatcher
 import storage.db as db
+
+load_dotenv()
 
 POLL_SECONDS = 5
 COACH_MIN_SECONDS = 180

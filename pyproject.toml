@@ -36,7 +36,11 @@ packages = [
 dev = [
     "pytest>=8.0",
     "pyright>=1.1",
+    "ruff>=0.17.6",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
