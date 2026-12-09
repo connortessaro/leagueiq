@@ -87,7 +87,7 @@ Install the service the first time:
 ```bash
 uv tool install --editable .
 mkdir -p ~/.cache/leagueiq
-cp scripts/com.leagueiq.watcher.plist ~/Library/LaunchAgents/
+sed "s|/Users/YOUR_USERNAME|$HOME|g" scripts/com.leagueiq.watcher.plist > ~/Library/LaunchAgents/com.leagueiq.watcher.plist
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.leagueiq.watcher.plist
 ```
 
