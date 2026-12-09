@@ -38,7 +38,7 @@ def temp_db(monkeypatch):
     db.open_connection(":memory:")
     db.init_db()
     yield db
-    db.close_db_if_open() if hasattr(db, "close_db_if_open") else None
+    db.close_connection()
 
 
 def test_ingest_single_match_returns_true_for_already_ingested(temp_db, monkeypatch):

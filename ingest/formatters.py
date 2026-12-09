@@ -81,7 +81,9 @@ def format_match_events(
     return events_list
 
 
-def extract_timeline_checkpoints(timeline: dict, match: dict, puuid: str) -> dict:
+def extract_timeline_checkpoints(
+    timeline: dict, match: dict, puuid: str
+) -> dict | None:
     participant_id = get_participant_id(match, puuid)
     ten_min_frame = None
     fifteen_min_frame = None
@@ -166,13 +168,18 @@ def format_match(match: dict, puuid: str) -> dict:
                     team = t
                     break
             break
+    match_id = match["metadata"]["matchId"]
+    if player is None:
+        raise ValueError(f"match {match_id} has no participant with this puuid")
+    if team is None:
+        raise ValueError(f"match {match_id} has no team {player['teamId']}")
 
     jungle_cs = (
         player["totalAllyJungleMinionsKilled"] + player["totalEnemyJungleMinionsKilled"]
     )
 
     formatted_match = {
-        "match_id": match["metadata"]["matchId"],
+        "match_id": match_id,
         "puuid": puuid,
         "match_date": match["info"]["gameCreation"],
         "game_duration": match["info"]["gameDuration"],

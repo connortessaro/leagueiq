@@ -77,6 +77,7 @@ def test_insert_match_accepts_partial_rows_and_migration(clean_db):
         }
     )
     row = db.get_match("NA1_X", "local:Me#1103")
+    assert row is not None
     assert row["level_at_10"] == 8
     assert row["vision_score"] is None
     assert row["win"] is None
