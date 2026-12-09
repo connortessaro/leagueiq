@@ -477,16 +477,6 @@ def get_existing_match_ids(puuid: str) -> set:
 
 
 @locked
-def get_match_ids_by_puuid(puuid: str) -> list[str]:
-    _cur().execute(
-        "SELECT match_id FROM matches WHERE puuid = ? ORDER BY match_date DESC",
-        (puuid,),
-    )
-    rows = _cur().fetchall()
-    return [row[0] for row in rows]
-
-
-@locked
 def get_match(match_id: str, puuid: str) -> dict | None:
     _cur().execute(
         "SELECT * FROM matches WHERE match_id = ? AND puuid = ?", (match_id, puuid)
@@ -509,15 +499,6 @@ def get_events(match_id: str, puuid: str) -> list[dict]:
     rows = _cur().fetchall()
     columns = [column[0] for column in _cur().description]
     return [dict(zip(columns, row)) for row in rows]
-
-
-@locked
-def get_puuid_by_match_id(
-    match_id: str,
-) -> str | None:
-    _cur().execute("SELECT puuid FROM matches WHERE match_id = ?", (match_id,))
-    row = _cur().fetchone()
-    return row[0] if row else None
 
 
 @locked
@@ -680,30 +661,6 @@ def replace_match_rules(match_id: str, puuid: str, rules: list) -> None:
     )
 
 
-@locked
-def get_repeated_rules(
-    min_games: int = 2, min_severity: int = 3, limit_games: int = 10
-) -> list[dict]:
-    _cur().execute(
-        """
-        SELECT mr.rule_name,
-               COUNT(*) AS games,
-               MAX(mr.severity) AS severity,
-               MAX(mr.match_id) AS latest_match_id
-        FROM match_rules mr
-        JOIN (SELECT match_id, puuid FROM matches ORDER BY match_date DESC LIMIT ?) recent
-          ON recent.match_id = mr.match_id AND recent.puuid = mr.puuid
-        GROUP BY mr.rule_name
-        HAVING COUNT(*) >= ? AND MAX(mr.severity) >= ?
-        ORDER BY games DESC, severity DESC
-        """,
-        (limit_games, min_games, min_severity),
-    )
-    rows = _cur().fetchall()
-    columns = [column[0] for column in _cur().description]
-    return [dict(zip(columns, row)) for row in rows]
-
-
 @in_transaction
 def save_review(review: dict) -> None:
     _cur().execute(
@@ -837,32 +794,6 @@ def get_focus_history(limit: int = 10) -> list[dict]:
     )
     rows = _cur().fetchall()
     columns = [column[0] for column in _cur().description]
-    return [dict(zip(columns, row)) for row in rows]
-
-
-@locked
-def get_recent_matches(limit: int = 30) -> list[dict]:
-    _cur().execute(
-        """
-        SELECT match_date, champion_name, win, kills, deaths, assists,
-               game_cs_per_minute, vision_score, gold_diff_at_15, game_duration
-        FROM matches ORDER BY match_date DESC LIMIT ?
-        """,
-        (limit,),
-    )
-    rows = _cur().fetchall()
-    columns = [
-        "match_date",
-        "champion_name",
-        "win",
-        "kills",
-        "deaths",
-        "assists",
-        "game_cs_per_minute",
-        "vision_score",
-        "gold_diff_at_15",
-        "game_duration",
-    ]
     return [dict(zip(columns, row)) for row in rows]
 
 

@@ -1,7 +1,6 @@
 
 from dataclasses import dataclass, field
 
-KILL_EVENT_NAMES = {"ChampionKill", "ChampionKillAssist", "Multikill"}
 OBJECTIVE_EVENT_NAMES = {
     "DragonKill": (300.0, "dragon"),
     "BaronKill": (480.0, "Baron"),
@@ -28,14 +27,6 @@ class GameEvent:
                 return f"{self.time:.0f}s: {killer} took {label}"
             return f"{self.time:.0f}s: {label} fell"
         return f"{self.time:.0f}s: {self.name}"
-
-
-@dataclass
-class GameSnapshot:
-    game_time: float
-    match_id: str | None
-    events: list[GameEvent] = field(default_factory=list)
-    active_player_name: str | None = None
 
 
 def parse_events(payload: dict | None) -> list[GameEvent]:
