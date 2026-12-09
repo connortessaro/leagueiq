@@ -10,7 +10,6 @@ export const STORED_TABLES = [
   "matches",
   "focus_items",
   "reviews",
-  "live_tips",
   "match_rules",
   "features",
   "events",
