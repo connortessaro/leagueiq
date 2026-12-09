@@ -73,6 +73,8 @@ Start the dashboard in a second terminal. It serves on http://localhost:3000.
 uv run leagueiq ui
 ```
 
+The dashboard reads `match_autopsy.db`, and the watcher creates that file when it starts. Until the file exists, every dashboard page shows "This page did not load".
+
 Only one watcher runs at a time. A second one prints "Another watcher is already running."
 
 ### Import past games
@@ -85,9 +87,9 @@ uv run python scripts/import_history.py 'Name#Tagline' 50
 
 ### Run the watcher in the background
 
-`scripts/com.leagueiq.watcher.plist` runs `leagueiq watch` at login and restarts it if it stops. It points at `/Users/tessaro/...` paths. Edit them before you use it on another account.
+`scripts/com.leagueiq.watcher.plist` runs `leagueiq watch` at login and restarts it if it stops. Its paths read `/Users/YOUR_USERNAME/...` and assume the repo sits at `~/leagueiq`. Replace `YOUR_USERNAME` with your macOS user name, and change the `WorkingDirectory` if the repo is somewhere else.
 
-The other file, `scripts/com.leagueiq.autostart.plist`, opens a Terminal window with the watcher when the League client starts. It starts a watcher only when none is running, so you need only one of the two. [AGENTS.md](AGENTS.md) has the install commands.
+The other file, `scripts/com.leagueiq.autostart.plist`, opens a Terminal window with the watcher when the League client starts. It starts a watcher only when none is running, so you need only one of the two. [AGENTS.md](AGENTS.md) has the install commands for the first one.
 
 ## Dashboard pages
 
@@ -131,4 +133,4 @@ cd ui && npm test
 
 MIT. See [LICENSE](LICENSE).
 
-LeagueIQ is not affiliated with or endorsed by Riot Games.
+LeagueIQ isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

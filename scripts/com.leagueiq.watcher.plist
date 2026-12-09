@@ -6,11 +6,11 @@
     <string>com.leagueiq.watcher</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/tessaro/.local/share/uv/tools/leagueiq/bin/leagueiq</string>
+        <string>/Users/YOUR_USERNAME/.local/share/uv/tools/leagueiq/bin/leagueiq</string>
         <string>watch</string>
     </array>
     <key>WorkingDirectory</key>
-    <string>/Users/tessaro/leagueiq</string>
+    <string>/Users/YOUR_USERNAME/leagueiq</string>
     <key>EnvironmentVariables</key>
     <dict>
         <key>PYTHONUNBUFFERED</key>
@@ -21,8 +21,8 @@
     <key>KeepAlive</key>
     <true/>
     <key>StandardOutPath</key>
-    <string>/Users/tessaro/.cache/leagueiq/watcher.log</string>
+    <string>/Users/YOUR_USERNAME/.cache/leagueiq/watcher.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/tessaro/.cache/leagueiq/watcher.log</string>
+    <string>/Users/YOUR_USERNAME/.cache/leagueiq/watcher.log</string>
 </dict>
 </plist>
