@@ -209,19 +209,6 @@ def init_db():
 
     _cur().execute(
         """
-    CREATE TABLE IF NOT EXISTS live_tips (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        match_id TEXT,
-        game_time_seconds REAL,
-        summary TEXT NOT NULL,
-        tip TEXT NOT NULL,
-        created_at INTEGER
-    )
-    """
-    )
-
-    _cur().execute(
-        """
     CREATE TABLE IF NOT EXISTS capture_marks (
         session_key TEXT,
         bucket INTEGER,
@@ -620,10 +607,6 @@ def merge_live_match_into(live_match_id: str, riot_match_id: str) -> None:
         "UPDATE focus_items SET checked_match_id = ? WHERE checked_match_id = ?",
         (riot_match_id, live_match_id),
     )
-    _cur().execute(
-        "UPDATE live_tips SET match_id = ? WHERE match_id = ?",
-        (riot_match_id, live_match_id),
-    )
     for table in ("features", "match_rules", "events", "matches"):
         _cur().execute(f"DELETE FROM {table} WHERE match_id = ?", (live_match_id,))
 
@@ -707,20 +690,6 @@ def update_focus_item_status(focus_item_id: int, status: str, checked_match_id: 
     )
 
 
-@in_transaction
-def insert_live_tip(tip: dict):
-    _cur().execute(
-        "INSERT INTO live_tips (match_id, game_time_seconds, summary, tip, created_at) VALUES (?, ?, ?, ?, ?)",
-        (
-            tip["match_id"],
-            tip["game_time_seconds"],
-            tip["summary"],
-            tip["tip"],
-            tip.get("created_at"),
-        ),
-    )
-
-
 CAPTURE_MARK_FIELDS = (
     "bucket",
     "game_time",
@@ -768,17 +737,6 @@ def get_capture_marks(session_key: str | int) -> list[dict]:
     _cur().execute(
         "SELECT * FROM capture_marks WHERE session_key = ? ORDER BY bucket",
         (str(session_key),),
-    )
-    rows = _cur().fetchall()
-    columns = [column[0] for column in _cur().description]
-    return [dict(zip(columns, row)) for row in rows]
-
-
-@locked
-def get_recent_live_tips(limit: int = 50) -> list[dict]:
-    _cur().execute(
-        "SELECT * FROM live_tips ORDER BY id DESC LIMIT ?",
-        (limit,),
     )
     rows = _cur().fetchall()
     columns = [column[0] for column in _cur().description]
@@ -857,7 +815,6 @@ DATA_TABLES = (
     "events",
     "features",
     "focus_items",
-    "live_tips",
     "matches",
 )
 

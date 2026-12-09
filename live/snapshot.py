@@ -2,10 +2,10 @@
 from dataclasses import dataclass, field
 
 OBJECTIVE_EVENT_NAMES = {
-    "DragonKill": (300.0, "dragon"),
-    "BaronKill": (480.0, "Baron"),
-    "HeraldKill": (360.0, "Rift Herald"),
-    "TurretKilled": (None, "tower"),
+    "DragonKill": "dragon",
+    "BaronKill": "Baron",
+    "HeraldKill": "Rift Herald",
+    "TurretKilled": "tower",
 }
 
 
@@ -22,7 +22,7 @@ class GameEvent:
         if self.name == "ChampionKill" and killer and victim:
             return f"{self.time:.0f}s: {killer} killed {victim}"
         if self.name in OBJECTIVE_EVENT_NAMES:
-            label = OBJECTIVE_EVENT_NAMES[self.name][1]
+            label = OBJECTIVE_EVENT_NAMES[self.name]
             if killer:
                 return f"{self.time:.0f}s: {killer} took {label}"
             return f"{self.time:.0f}s: {label} fell"
@@ -64,19 +64,3 @@ class EventTracker:
         new_events = [event for event in events if event.event_id not in self.seen_ids]
         self.seen_ids.update(event.event_id for event in events)
         return new_events
-
-
-def format_recent_events(events: list[GameEvent], game_time: float, window: float = 120.0) -> str:
-    lines = []
-    for event in events:
-        if game_time - event.time > window and event.name not in OBJECTIVE_EVENT_NAMES:
-            continue
-        line = event.describe()
-        respawn = OBJECTIVE_EVENT_NAMES.get(event.name, (None,))[0]
-        if respawn is not None:
-            wait = event.time + respawn - game_time
-            if wait <= 0:
-                continue
-            line += f" (back in ~{wait / 60:.0f} min)"
-        lines.append(line)
-    return "\n".join(lines)

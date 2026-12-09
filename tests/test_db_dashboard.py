@@ -16,39 +16,6 @@ def clean_db(tmp_path):
     close_db_if_open()
 
 
-def test_live_tip_round_trip(tmp_path):
-    db.open_connection(str(tmp_path / "test.db"))
-    db.init_db()
-
-    assert db.get_recent_live_tips() == []
-
-    db.insert_live_tip(
-        {
-            "match_id": "NA1_100",
-            "game_time_seconds": 485.0,
-            "summary": "Game time: 8 min\nYou: Jinx...",
-            "tip": "Farm the next two waves before roaming.",
-            "created_at": 123,
-        }
-    )
-    db.insert_live_tip(
-        {
-            "match_id": "NA1_100",
-            "game_time_seconds": 620.0,
-            "summary": "Game time: 10 min\nYou: Jinx...",
-            "tip": "Darius is roaming; hug tower.",
-            "created_at": 124,
-        }
-    )
-
-    tips = db.get_recent_live_tips()
-    assert len(tips) == 2
-    assert tips[0]["tip"] == "Darius is roaming; hug tower."
-    assert tips[1]["game_time_seconds"] == 485.0
-
-    db.close_connection()
-
-
 def test_focus_history(tmp_path):
     db.open_connection(str(tmp_path / "test.db"))
     db.init_db()
