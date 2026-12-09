@@ -184,7 +184,12 @@ def test_undoing_a_sale_keeps_every_purchase():
     timeline = timeline_with_events(
         [
             bought(1_000, 1, 1036),
-            {"type": "ITEM_SOLD", "timestamp": 2_000, "participantId": 1, "itemId": 1036},
+            {
+                "type": "ITEM_SOLD",
+                "timestamp": 2_000,
+                "participantId": 1,
+                "itemId": 1036,
+            },
             undid(3_000, 1, 0, 1036, -245),
         ]
     )
@@ -226,7 +231,9 @@ def test_a_game_end_frame_that_rounds_to_a_stored_minute_is_dropped():
         },
     }
 
-    assert [(row["minute"], row["x"]) for row in format_participant_frames(timeline)] == [
+    assert [
+        (row["minute"], row["x"]) for row in format_participant_frames(timeline)
+    ] == [
         (0, 100),
         (1, 200),
         (2, 400),

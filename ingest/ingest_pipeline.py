@@ -134,7 +134,9 @@ def backfill_raw_riot_payloads() -> list[dict]:
         except RiotKeyRejected:
             raise
         except RiotError as error:
-            results.append({"match_id": match_id, "stored": False, "reason": str(error)})
+            results.append(
+                {"match_id": match_id, "stored": False, "reason": str(error)}
+            )
             continue
         store_raw_riot_payloads(match_id, match, timeline)
         results.append({"match_id": match_id, "stored": True, "reason": None})

@@ -106,7 +106,9 @@ def damage_derived_rows(match_id: str, session_key: int) -> None:
 
 
 def outcomes(results, outcome):
-    return [(result.step, result.name) for result in results if result.outcome == outcome]
+    return [
+        (result.step, result.name) for result in results if result.outcome == outcome
+    ]
 
 
 def test_rebuilding_restores_every_derived_table_from_raw_data_alone(
@@ -151,7 +153,13 @@ def test_a_game_that_fails_keeps_its_old_rows_and_the_others_are_rebuilt(
     results = rebuild_from_raw()
 
     after = table_contents()
-    for table in ("matches", "events", "participant_frames", "champion_kills", "features"):
+    for table in (
+        "matches",
+        "events",
+        "participant_frames",
+        "champion_kills",
+        "features",
+    ):
         assert after[table] == before[table]
     assert outcomes(results, "failed") == [("riot game", "NA1_2")]
 

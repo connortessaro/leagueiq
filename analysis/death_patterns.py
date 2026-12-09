@@ -148,7 +148,11 @@ def team_of(participants: list[Participant], participant_id: int) -> int | None:
 
 
 def pick_pattern(timestamp: int, region: str, allies: int, enemies: int) -> str:
-    if timestamp < LANING_ENDS_MS and region in LANES and enemies <= LANE_DEATH_MAX_ENEMIES:
+    if (
+        timestamp < LANING_ENDS_MS
+        and region in LANES
+        and enemies <= LANE_DEATH_MAX_ENEMIES
+    ):
         return "lane"
     if enemies > allies + 1:
         return "outnumbered"
@@ -159,7 +163,9 @@ def pick_pattern(timestamp: int, region: str, allies: int, enemies: int) -> str:
     return "even"
 
 
-def diagnose_death(death: Kill, frame: Frame, participants: list[Participant]) -> Diagnosis:
+def diagnose_death(
+    death: Kill, frame: Frame, participants: list[Participant]
+) -> Diagnosis:
     my_team = team_of(participants, death.victim_id)
     allies_nearby = [
         p.participant_id
@@ -176,14 +182,18 @@ def diagnose_death(death: Kill, frame: Frame, participants: list[Participant]) -
     ]
     region = map_region(death.position)
     return Diagnosis(
-        pattern=pick_pattern(death.timestamp, region, len(allies_nearby), len(enemies_involved)),
+        pattern=pick_pattern(
+            death.timestamp, region, len(allies_nearby), len(enemies_involved)
+        ),
         region=region,
         enemies_involved=enemies_involved,
         allies_nearby=allies_nearby,
     )
 
 
-def habit_share(frames: list[Frame], me: int, team: list[int], from_minute: int) -> float | None:
+def habit_share(
+    frames: list[Frame], me: int, team: list[int], from_minute: int
+) -> float | None:
     minutes = [frame for frame in frames[from_minute:] if me in frame]
     if not minutes:
         return None
@@ -208,7 +218,11 @@ class Game:
 
 def game_from_timeline(timeline: dict, puuid: str) -> Game | None:
     me = next(
-        (row["participant_id"] for row in timeline["participants"] if row["puuid"] == puuid),
+        (
+            row["participant_id"]
+            for row in timeline["participants"]
+            if row["puuid"] == puuid
+        ),
         None,
     )
     if me is None or not timeline["frames"]:
@@ -238,7 +252,9 @@ def game_from_timeline(timeline: dict, puuid: str) -> Game | None:
 
 def death_pattern_counts(game: Game) -> dict[str, int]:
     found = Counter(
-        diagnose_death(death, positions_at(game.frames, death.timestamp), game.participants).pattern
+        diagnose_death(
+            death, positions_at(game.frames, death.timestamp), game.participants
+        ).pattern
         for death in game.my_deaths
     )
     return {pattern: found[pattern] for pattern in PATTERN_ORDER}

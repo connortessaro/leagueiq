@@ -14,7 +14,7 @@ def rules_for_features(features: list[dict]) -> list[RuleType]:
     curr_rules = []
 
     early_game_rules = early_game_check(features)
-    
+
     curr_rules += early_game_rules
     economy_rules = economy_check(features)
     curr_rules += economy_rules
@@ -97,10 +97,14 @@ def early_game_check(features: list[dict]) -> list[RuleType]:
                 )
             triggered_rules.append(rule)
         elif feature_name == "level_at_10":
-            triggered_rules.append(FAMILIES_BY_FEATURE["level_at_10"].score(feature_value))
+            triggered_rules.append(
+                FAMILIES_BY_FEATURE["level_at_10"].score(feature_value)
+            )
 
     if early_death_count >= 1:
-        triggered_rules.append(FAMILIES_BY_FEATURE["early_death"].score(early_death_count))
+        triggered_rules.append(
+            FAMILIES_BY_FEATURE["early_death"].score(early_death_count)
+        )
     return triggered_rules
 
 
@@ -151,7 +155,7 @@ def objective_check(features: list[dict]) -> list[RuleType]:
             "baron_participation",
             "structure_participation",
         ):
-            counts[name] = counts.get(name, 0) + feature["feature_value"] 
+            counts[name] = counts.get(name, 0) + feature["feature_value"]
 
     triggered_rules: list[RuleType] = []
 
@@ -196,8 +200,8 @@ def objective_check(features: list[dict]) -> list[RuleType]:
 
     herald_count = None
 
-    if 'herald_participation' in counts:
-        herald_count = counts['herald_participation']
+    if "herald_participation" in counts:
+        herald_count = counts["herald_participation"]
 
     if herald_count is None:
         pass
@@ -219,7 +223,7 @@ def objective_check(features: list[dict]) -> list[RuleType]:
         )
 
     baron_count = None
-    if 'baron_participation' in counts:
+    if "baron_participation" in counts:
         baron_count = counts.get("baron_participation", 0)
 
     if baron_count is None:
@@ -242,8 +246,8 @@ def objective_check(features: list[dict]) -> list[RuleType]:
         )
 
     structure_count = None
-    if 'structure_participation' in counts:
-        structure_count = counts['structure_participation']
+    if "structure_participation" in counts:
+        structure_count = counts["structure_participation"]
 
     if structure_count is None:
         pass
@@ -348,6 +352,8 @@ def vision_check(features: list[dict]) -> list[RuleType]:
 
         if feature_name == "vision_score_per_min":
             triggered_rules.append(
-                FAMILIES_BY_FEATURE["vision_score_per_min"].score(feature["feature_value"])
+                FAMILIES_BY_FEATURE["vision_score_per_min"].score(
+                    feature["feature_value"]
+                )
             )
     return triggered_rules

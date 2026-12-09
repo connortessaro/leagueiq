@@ -19,9 +19,9 @@ def is_same_game(live_match: dict, riot_match: dict) -> bool:
     riot_duration_seconds = riot_match["game_duration"]
     if None in (live_ended_ms, riot_started_ms, riot_duration_seconds):
         return False
-    same_champion = riot_champion_key(live_match["champion_name"] or "") == riot_champion_key(
-        riot_match["champion_name"] or ""
-    )
+    same_champion = riot_champion_key(
+        live_match["champion_name"] or ""
+    ) == riot_champion_key(riot_match["champion_name"] or "")
     riot_ended_ms = riot_started_ms + riot_duration_seconds * 1000
     ended_together = abs(live_ended_ms - riot_ended_ms) <= SAME_GAME_WINDOW_MS
     return same_player(live_match, riot_match) and same_champion and ended_together

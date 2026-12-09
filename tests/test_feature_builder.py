@@ -234,7 +234,9 @@ ITEM_CATALOG_16_23 = [
     catalog_item(3006, "Berserker's Greaves", 1100, '["AttackSpeed", "Boots"]', 1, 2),
     catalog_item(3172, "Gunmetal Greaves", 1100, '["AttackSpeed", "LifeSteal"]', 0, 3),
     catalog_item(3041, "Mejai's Soulstealer", 1500, '["SpellDamage"]', 0, 2),
-    catalog_item(3032, "Yun Tal Wildarrows", 3000, '["CriticalStrike", "Damage"]', 0, 3),
+    catalog_item(
+        3032, "Yun Tal Wildarrows", 3000, '["CriticalStrike", "Damage"]', 0, 3
+    ),
     catalog_item(6676, "The Collector", 3000, '["CriticalStrike", "Damage"]', 0, 3),
     catalog_item(3031, "Infinity Edge", 3500, '["CriticalStrike", "Damage"]', 0, 2),
     catalog_item(3036, "Lord Dominik's Regards", 3300, '["CriticalStrike"]', 0, 3),

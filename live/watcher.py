@@ -1,4 +1,3 @@
-
 IN_GAME = "in_game"
 IDLE = "idle"
 DEAD_POLL_LIMIT = 6
@@ -16,9 +15,8 @@ class GameWatcher:
         self.dead_polls = 0
 
     def on_poll(self, game_data: dict | None) -> GameFinished | None:
-        game_running = (
-            game_data is not None
-            and bool((game_data.get("gameData") or {}).get("gameMode"))
+        game_running = game_data is not None and bool(
+            (game_data.get("gameData") or {}).get("gameMode")
         )
 
         if game_running and game_data is not None:

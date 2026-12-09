@@ -24,16 +24,23 @@ class CannotRebuild(Exception):
 def rebuild_from_raw() -> list[StepResult]:
     results = []
     for match_id in db.get_raw_riot_match_ids():
-        results.append(run_step("riot game", match_id, lambda: rebuild_riot_game(match_id)))
+        results.append(
+            run_step("riot game", match_id, lambda: rebuild_riot_game(match_id))
+        )
     for session_key in db.get_raw_live_session_keys():
         results.append(
-            run_step("live game", str(session_key), lambda: replay_live_game(session_key))
+            run_step(
+                "live game", str(session_key), lambda: replay_live_game(session_key)
+            )
         )
     rebuilt, failed = rebuild_all_matches()
     for match_id, feature_count, rule_count in rebuilt:
         results.append(
             StepResult(
-                "features", match_id, "rebuilt", f"{feature_count} features, {rule_count} rules"
+                "features",
+                match_id,
+                "rebuilt",
+                f"{feature_count} features, {rule_count} rules",
             )
         )
     for match_id, error in failed:
@@ -67,7 +74,9 @@ def rebuild_riot_game(match_id: str) -> str:
         raise CannotRebuild("no stored player of this game is in the raw match")
     rows_by_player = [
         rows
-        for rows in (format_match_rows(match, timeline, puuid) for puuid in stored_puuids)
+        for rows in (
+            format_match_rows(match, timeline, puuid) for puuid in stored_puuids
+        )
         if rows is not None
     ]
     timeline_rows = format_timeline_rows(match, timeline)

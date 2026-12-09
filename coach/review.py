@@ -1,4 +1,3 @@
-
 import json
 import os
 from analysis.death_patterns import PATTERNS
@@ -24,7 +23,11 @@ def build_review_prompt(
 
     result = match_summary["win"]
     result_text = (
-        "Victory" if result is True else "Defeat" if result is False else "Unknown (result not visible to the live client)"
+        "Victory"
+        if result is True
+        else "Defeat"
+        if result is False
+        else "Unknown (result not visible to the live client)"
     )
     lines = [
         "You are a League of Legends coach. Write a short post-game review.",
@@ -83,7 +86,7 @@ def build_review_prompt(
             "player should avoid triggering. Choose the rule_name from this list:",
             ", ".join(rule.rule_name for rule in drill_choices),
             "",
-            'Reply with ONLY this JSON (no markdown fences):',
+            "Reply with ONLY this JSON (no markdown fences):",
             '{"review": "<2-4 sentences, plain text>", '
             '"focus": {"rule_name": "<rule_name from the list>", "text": "<one actionable sentence>"}}',
         ]
@@ -94,7 +97,7 @@ def build_review_prompt(
             "End the review by telling the player to work on it.",
             "Do not give a different focus item.",
             "",
-            'Reply with ONLY this JSON (no markdown fences):',
+            "Reply with ONLY this JSON (no markdown fences):",
             '{"review": "<2-4 sentences, plain text>"}',
         ]
     else:
@@ -103,7 +106,7 @@ def build_review_prompt(
             "Say what went well and what the player should keep doing.",
             "Do not give a new focus item.",
             "",
-            'Reply with ONLY this JSON (no markdown fences):',
+            "Reply with ONLY this JSON (no markdown fences):",
             '{"review": "<2-4 sentences, plain text>"}',
         ]
     return "\n".join(lines)

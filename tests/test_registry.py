@@ -113,7 +113,9 @@ def test_engine_level_names_unchanged(value, rule_name):
     ],
 )
 def test_engine_vision_names_unchanged(value, rule_name):
-    assert rule_names(vision_check([feature("vision_score_per_min", value)])) == [rule_name]
+    assert rule_names(vision_check([feature("vision_score_per_min", value)])) == [
+        rule_name
+    ]
 
 
 @pytest.mark.parametrize(

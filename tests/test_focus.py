@@ -51,7 +51,9 @@ def test_unknown_when_family_feature_missing():
 
 
 def test_accomplished_when_no_rules_trigger():
-    assert evaluate_focus([], focus_for("Poor Early CS"), FEATURES_PRESENT) == ACCOMPLISHED
+    assert (
+        evaluate_focus([], focus_for("Poor Early CS"), FEATURES_PRESENT) == ACCOMPLISHED
+    )
 
 
 def test_unknown_when_kill_participation_was_not_measured():

@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass, field
 
 OBJECTIVE_EVENT_NAMES = {
@@ -56,7 +55,6 @@ def parse_active_player_name(payload) -> str | None:
 
 
 class EventTracker:
-
     def __init__(self):
         self.seen_ids: set[int] = set()
 

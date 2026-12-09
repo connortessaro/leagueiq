@@ -425,7 +425,9 @@ def insert_match(match: dict):
 
 @in_transaction
 def update_match(match: dict):
-    columns = [column for column in MATCH_COLUMNS if column not in ("match_id", "puuid")]
+    columns = [
+        column for column in MATCH_COLUMNS if column not in ("match_id", "puuid")
+    ]
     assignments = ", ".join(f"{column} = ?" for column in columns)
     _cur().execute(
         f"UPDATE matches SET {assignments} WHERE match_id = ? AND puuid = ?",
@@ -950,7 +952,9 @@ def get_riot_match_ids_without_raw_payloads() -> list[str]:
 
 
 @in_transaction
-def insert_raw_live_snapshot(session_key: int, game_time_ms: int, payload: dict) -> None:
+def insert_raw_live_snapshot(
+    session_key: int, game_time_ms: int, payload: dict
+) -> None:
     _cur().execute(
         "INSERT OR IGNORE INTO raw_live_snapshots (session_key, game_time_ms, payload) "
         "VALUES (?, ?, ?)",
@@ -983,8 +987,7 @@ def get_raw_live_snapshots(session_key: int) -> list[dict]:
         (session_key,),
     )
     return [
-        {"game_time_ms": row[0], "payload": unpack(row[1])}
-        for row in _cur().fetchall()
+        {"game_time_ms": row[0], "payload": unpack(row[1])} for row in _cur().fetchall()
     ]
 
 

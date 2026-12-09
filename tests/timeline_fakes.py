@@ -22,7 +22,11 @@ def death_outnumbered(minute):
 
 
 def purchase(participant_id, seconds, item_id):
-    return {"participant_id": participant_id, "timestamp": seconds * 1000, "item_id": item_id}
+    return {
+        "participant_id": participant_id,
+        "timestamp": seconds * 1000,
+        "item_id": item_id,
+    }
 
 
 def store_timeline(

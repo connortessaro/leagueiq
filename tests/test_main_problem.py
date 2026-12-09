@@ -30,7 +30,9 @@ def store_game(match_id, match_date, puuid=PUUID, **pattern_counts):
         )
 
 
-def test_main_problem_is_the_pattern_with_the_most_deaths_in_the_last_10_games(fresh_db):
+def test_main_problem_is_the_pattern_with_the_most_deaths_in_the_last_10_games(
+    fresh_db,
+):
     store_game("NA1_3", 3000, outnumbered=2, alone=1)
     store_game("NA1_2", 2000, even=1)
     store_game("NA1_1", 1000, outnumbered=1, lane=1)
@@ -55,7 +57,9 @@ def test_main_problem_ignores_games_without_pattern_counts(fresh_db):
     store_game("NA1_1", 1000, even=1)
     db.insert_match(match_row("NA1_2", PUUID, match_date=2000))
 
-    assert main_problem(PUUID) == MainProblem(pattern="even", deaths=1, total_deaths=1, games=1)
+    assert main_problem(PUUID) == MainProblem(
+        pattern="even", deaths=1, total_deaths=1, games=1
+    )
 
 
 def test_main_problem_breaks_a_tie_in_the_dashboard_order(fresh_db):
