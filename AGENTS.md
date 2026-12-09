@@ -64,7 +64,7 @@ Run one Python test with `uv run pytest tests/test_focus.py -k name`. Run one UI
 - Python files import from the repo root, for example `import storage.db as db`. Type hints use `str | None`.
 - UI files import with the `@/` alias for `ui/src`.
 - Commit messages are one plain sentence in sentence case, with no prefix and no final period. Say what changed for the user, for example "Save the win or loss from the game's own end event".
-- Branch from `main`. There is no CI. Run the checks above yourself.
+- Branch from `main` and open a pull request. CI in `.github/workflows/ci.yml` runs every check above except the contrast check, on each pull request and each push to `main`. Run the checks yourself before you push.
 
 ## Change the database
 
@@ -80,7 +80,7 @@ Run one Python test with `uv run pytest tests/test_focus.py -k name`. Run one UI
 
 ## Deploy
 
-LeagueIQ runs on one Mac. It has no hosted deploy and no CI.
+LeagueIQ runs on one Mac. It has no hosted deploy. CI runs the checks and deploys nothing.
 
 The background service is the `com.leagueiq.watcher` launchd job. It runs the `leagueiq` tool that `uv` installed in editable mode, so code changes apply after a restart without a reinstall.
 
