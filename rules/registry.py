@@ -245,7 +245,6 @@ FAMILIES = (
     *TIMELINE_FAMILIES,
 )
 
-FAMILIES_BY_KEY = {family.key: family for family in FAMILIES}
 FAMILIES_BY_FEATURE = {family.feature_name: family for family in FAMILIES}
 
 

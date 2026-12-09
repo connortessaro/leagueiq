@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GET as getStoredTable } from "@/app/api/data/[table]/route";
+import { STORED_TABLES } from "@/lib/data-table";
 
 const repoRoot = path.resolve(__dirname, "../../..");
 const folder = mkdtempSync(path.join(tmpdir(), "leagueiq-ui-"));
@@ -224,5 +226,18 @@ describe("queries", () => {
     const points = trendSeries(10);
     expect(points.map((p) => p.match_id)).toEqual(["NA1_OLD", "NA1_NEW"]);
     expect(points[1].deaths_per_10).toBeCloseTo(2.9, 2);
+  });
+
+  it("opens every table of the raw data tab in a new database", async () => {
+    const statuses = await Promise.all(
+      STORED_TABLES.map(async (table) => {
+        const response = await getStoredTable(
+          new Request(`http://localhost/api/data/${table}`),
+          { params: Promise.resolve({ table }) },
+        );
+        return { table, status: response.status };
+      }),
+    );
+    expect(statuses.filter(({ status }) => status !== 200)).toEqual([]);
   });
 });

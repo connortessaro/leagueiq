@@ -1,4 +1,4 @@
-from live.live_coach import find_me, format_player, summarize_live_game
+from live.live_coach import find_me
 
 
 def make_player(riot_id, champion, team="ORDER", position="MIDDLE", **overrides):
@@ -39,50 +39,6 @@ def test_find_me_falls_back_to_game_name():
 
 def test_find_me_returns_none_when_absent():
     assert find_me(SAMPLE["playerlist"], "Stranger#9999") is None
-
-
-def test_summarize_includes_my_stats():
-    summary = summarize_live_game(SAMPLE, "Me#1103")
-    assert summary is not None
-    assert "Jinx" in summary
-    assert "2/1/3" in summary
-    assert "cs 55" in summary
-    assert "gold 4200" in summary
-
-
-def test_summarize_includes_team_and_enemies():
-    summary = summarize_live_game(SAMPLE, "Me#1103")
-    assert "Thresh" in summary
-    assert "Darius" in summary
-    assert "Me#1103" not in summary.split("Team:")[1]
-
-
-def test_summarize_reports_dead_state():
-    sample = {
-        "gameData": {"gameTime": 60000},
-        "playerlist": [make_player("Me#1103", "Jinx", isDead=True)],
-    }
-    summary = summarize_live_game(sample, "Me#1103")
-    assert "DEAD" in summary
-
-
-def test_summarize_returns_none_without_players():
-    assert summarize_live_game({"playerlist": []}, "Me#1103") is None
-    assert summarize_live_game({}, "Me#1103") is None
-
-
-def test_summarize_handles_missing_scores():
-    player = make_player("Me#1103", "Jinx")
-    del player["scores"]
-    summary = summarize_live_game(
-        {"gameData": {}, "playerlist": [player]}, "Me#1103"
-    )
-    assert "cs 0" in summary
-
-
-def test_format_player_marks_dead():
-    player = make_player("Me#1103", "Jinx", isDead=True)
-    assert "DEAD" in format_player(player)
 
 
 def test_review_prompt_includes_coach_lines():

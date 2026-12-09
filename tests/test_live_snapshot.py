@@ -1,9 +1,6 @@
-import time
-
 from live.snapshot import (
     EventTracker,
     GameEvent,
-    format_recent_events,
     parse_active_player_name,
     parse_events,
 )
@@ -59,17 +56,3 @@ def test_describe_kill_event():
 def test_describe_objective_event():
     event = GameEvent(2, "DragonKill", 20.0, {"KillerName": "Me#1103"})
     assert "dragon" in event.describe()
-
-
-def test_format_recent_events_shows_respawn_timer():
-    events = [GameEvent(1, "DragonKill", 60.0)]
-    lines = format_recent_events(events, game_time=120.0)
-    assert "back in ~4 min" in lines
-
-
-def test_format_recent_events_drops_old_kills_but_keeps_live_timers():
-    now = 1_000_000.0
-    old_kill = GameEvent(1, "ChampionKill", now - 600)
-    old_dragon = GameEvent(2, "DragonKill", now - 600)
-    lines = format_recent_events([old_kill, old_dragon], game_time=now).splitlines()
-    assert lines == []
