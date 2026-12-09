@@ -334,8 +334,19 @@ class WatchLoop:
 
     def send_coach_notification(self, message: str) -> None:
         self.notify(f"COACH: {message}")
-        script = f'display notification "{message}" with title "LeagueIQ Coach"'
-        subprocess.run(["osascript", "-e", script], capture_output=True)
+        subprocess.run(
+            [
+                "osascript",
+                "-e",
+                "on run argv",
+                "-e",
+                'display notification (item 1 of argv) with title "LeagueIQ Coach"',
+                "-e",
+                "end run",
+                message,
+            ],
+            capture_output=True,
+        )
 
 
 def store_raw_live_data(session_key: int, game_data: dict) -> None:

@@ -799,3 +799,21 @@ def test_a_failed_raw_write_is_reported_and_capture_marks_are_still_saved(
     assert any("database or disk is full" in message for message in messages)
     assert len(db.get_capture_marks(session_key)) == 1
     assert db.get_raw_live_events(session_key) == []
+
+
+def test_a_coach_message_with_quotes_reaches_the_notification_unchanged(
+    clean_db, monkeypatch
+):
+    commands = []
+    monkeypatch.setattr(
+        watch_loop_module.subprocess,
+        "run",
+        lambda command, **options: commands.append(command),
+    )
+    loop = WatchLoop(clean_db, "Me#1103", notify=lambda m: None)
+    message = 'Ward the "river" bush \\ now'
+    loop.send_coach_notification(message)
+    command = commands[-1]
+    assert command[0] == "osascript"
+    assert command[-1] == message
+    assert all(message not in part for part in command[:-1])
