@@ -115,7 +115,7 @@ def extract_timeline_checkpoints(
         if timestamp >= 590000 and timestamp <= 610000:
             ten_min_frame = participant_frames[participant_id]
 
-        if timestamp >= 89000 and timestamp <= 910000:
+        if timestamp >= 890000 and timestamp <= 910000:
             fifteen_min_frame = participant_frames[participant_id]
             if opponent_participant_id is not None:
                 opp_fifteen_min_frame = participant_frames[opponent_participant_id]
