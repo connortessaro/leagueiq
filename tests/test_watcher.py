@@ -89,7 +89,9 @@ def test_can_watch_a_second_game():
     assert watcher.current_match_id == "NA1_101"
     for _ in range(DEAD_POLL_LIMIT - 1):
         watcher.on_poll(None)
-    assert watcher.on_poll(None).match_id == "NA1_101"
+    finished = watcher.on_poll(None)
+    assert finished is not None
+    assert finished.match_id == "NA1_101"
 
 
 def test_live_poll_recovers_when_client_returns_mid_game():

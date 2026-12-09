@@ -5,11 +5,17 @@ def make_me(level, cs, items=None):
     return {"level": level, "scores": {"creepScore": cs}, "items": items or []}
 
 
+def family_key(rule_name):
+    family = GoalMonitor(rule_name).family
+    assert family is not None
+    return family.key
+
+
 def test_monitor_picks_family_by_exact_rule_name():
-    assert GoalMonitor("Poor Vision Control").family.key == "vision"
-    assert GoalMonitor("Poor Early CS").family.key == "cs"
-    assert GoalMonitor("Early Death").family.key == "deaths"
-    assert GoalMonitor("Poor Early Levels").family.key == "levels"
+    assert family_key("Poor Vision Control") == "vision"
+    assert family_key("Poor Early CS") == "cs"
+    assert family_key("Early Death") == "deaths"
+    assert family_key("Poor Early Levels") == "levels"
 
 
 def test_unknown_rule_has_no_family_and_stays_silent():

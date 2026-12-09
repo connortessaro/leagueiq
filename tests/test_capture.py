@@ -43,7 +43,9 @@ def test_mark_near_picks_closest_bucket():
     capture = GameCapture()
     feed_me(capture, 590.0, 7, 60, 3400)
     feed_me(capture, 615.0, 8, 65, 3600)
-    assert capture.mark_near(600.0).cs == 60
+    mark = capture.mark_near(600.0)
+    assert mark is not None
+    assert mark.cs == 60
     assert capture.mark_near(100.0) is None
 
 

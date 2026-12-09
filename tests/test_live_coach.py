@@ -1,4 +1,6 @@
+from coach.review import build_review_prompt
 from live.live_coach import find_me
+from rules.types import RuleType
 
 
 def make_player(riot_id, champion, team="ORDER", position="MIDDLE", **overrides):
@@ -28,13 +30,17 @@ SAMPLE = {
 
 
 def test_find_me_matches_full_riot_id():
-    assert find_me(SAMPLE["playerlist"], "Me#1103")["championName"] == "Jinx"
+    me = find_me(SAMPLE["playerlist"], "Me#1103")
+    assert me is not None
+    assert me["championName"] == "Jinx"
 
 
 def test_find_me_falls_back_to_game_name():
     player = SAMPLE["playerlist"][0].copy()
     del player["riotId"]
-    assert find_me([player], "Me#1103")["championName"] == "Jinx"
+    me = find_me([player], "Me#1103")
+    assert me is not None
+    assert me["championName"] == "Jinx"
 
 
 def test_find_me_returns_none_when_absent():
@@ -42,16 +48,12 @@ def test_find_me_returns_none_when_absent():
 
 
 def test_review_prompt_includes_coach_lines():
-    from types import SimpleNamespace
-
-    from coach.review import build_review_prompt
-
     player = make_player("Me#1103", "Jinx")
     summary = {**player, "champion_name": "Jinx", "win": True,
                "kills": 2, "deaths": 1, "assists": 3,
                "game_cs_per_minute": 6.5, "vision_score": 10,
                "gold_at_10": 3500, "gold_diff_at_15": 200}
-    rules = [SimpleNamespace(rule_name="Poor Vision Control", message="low vision", severity=4)]
+    rules = [RuleType(rule_name="Poor Vision Control", message="low vision", severity=4)]
     prompt = build_review_prompt(
         summary, rules, None, None,
         coach_lines=["Drill check (vision): no control ward on you."],
